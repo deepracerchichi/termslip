@@ -14,3 +14,12 @@ __pycache__/
 
 .DS_Store
 *.log
+*.pem
+
+# Tooling
+/out/
+/build/
+/coverage/
+.vercel
+*.tsbuildinfo
+next-env.d.ts
