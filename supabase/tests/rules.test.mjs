@@ -1,0 +1,160 @@
+// Tries to break the workflow rules, in a Postgres that runs inside Node.
+// Run with: npm run test:db
+import { PGlite } from "@electric-sql/pglite";
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { after, before, test } from "node:test";
+
+const SAM = "11111111-1111-1111-1111-111111111111";
+const OTHER = "22222222-2222-2222-2222-222222222222";
+const BOSS = "33333333-3333-3333-3333-333333333333";
+const P = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+
+const db = new PGlite();
+const read = (file) => readFileSync(file, "utf8");
+const one = async (sql, params) => (await db.query(sql, params)).rows[0];
+const status = async () => (await one("select status from proposals where id = $1", [P])).status;
+
+const submit = (actor = SAM) => db.query("select submit_proposal($1, $2)", [P, actor]);
+const decide = async (actor, decision, { hash, note } = {}) => {
+  hash ??= (await one("select proposal_hash($1) as h", [P])).h;
+  return db.query("select decide_proposal($1, $2, $3, $4, $5)", [P, actor, decision, hash, note ?? null]);
+};
+const begin = async (token) =>
+  (await one(
+    "select begin_delivery($1, $2, $3, current_date, now() + interval '30 days') as id",
+    [P, SAM, token],
+  )).id;
+const finish = (id, outcome, error = null) =>
+  db.query("select finish_delivery($1, $2, $3, $4)", [id, SAM, outcome, error]);
+
+// Act as a signed-in user calling the database API directly.
+async function asUser(id, run) {
+  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [id]);
+  await db.exec("set role authenticated");
+  try {
+    return await run();
+  } finally {
+    await db.exec("set role service_role");
+  }
+}
+
+before(async () => {
+  await db.exec(read("supabase/tests/supabase_stub.sql"));
+  for (const file of readdirSync("supabase/migrations").sort()) {
+    await db.exec(read(`supabase/migrations/${file}`));
+  }
+  await db.exec(`
+    insert into auth.users values ('${SAM}'), ('${OTHER}'), ('${BOSS}');
+    insert into profiles (id, email, full_name, role) values
+      ('${SAM}', 'sam@example.com', 'Sam', 'salesperson'),
+      ('${OTHER}', 'other@example.com', 'Other', 'salesperson'),
+      ('${BOSS}', 'boss@example.com', 'Boss', 'director');
+    set role service_role;
+    insert into proposals (id, owner_id, client_name, client_email, company_name,
+      salesperson_name, date_of_call, client_needs_summary, project_scope,
+      currency, price_amount, valid_until)
+    values ('${P}', '${SAM}', 'Ada', 'ada@example.com', 'Acme', 'Sam', current_date,
+      'Needs', 'Scope', 'NGN', 500000, current_date + 30);`);
+});
+after(() => db.close());
+
+// These run in order and follow one proposal through its life.
+test("an empty proposal cannot be submitted", async () => {
+  await assert.rejects(submit(), /Generate the content/);
+  await db.query(
+    "insert into sections (proposal_id, key, title, position, body) values ($1, 'intro', 'Intro', 1, 'Hello')",
+    [P],
+  );
+});
+
+test("a draft cannot be approved or sent, even by the server", async () => {
+  await assert.rejects(db.query("update proposals set status = 'approved'"), /No approval exists/);
+  await assert.rejects(begin("t0"), /Only an approved proposal/);
+});
+
+test("only the owner submits and only a director decides", async () => {
+  await assert.rejects(submit(OTHER), /Only the owner/);
+  await submit();
+  await assert.rejects(decide(SAM, "approved"), /Only a director/);
+});
+
+test("stale reviews and returns without a comment are refused", async () => {
+  await assert.rejects(decide(BOSS, "approved", { hash: "stale" }), /changed after you opened it/);
+  await assert.rejects(decide(BOSS, "returned"), /comment is required/);
+});
+
+test("an open flag blocks approval, and accepting it needs a reason", async () => {
+  await db.query("insert into flags (proposal_id, kind, message) values ($1, 'missing', 'No timeline')", [P]);
+  await assert.rejects(decide(BOSS, "approved"), /every flag/);
+  await assert.rejects(db.query("update flags set status = 'accepted'"), /check constraint/);
+  await db.query("update flags set status = 'accepted', resolution_note = 'Agreed', resolved_by = $1", [BOSS]);
+  await decide(BOSS, "approved");
+  assert.equal(await status(), "approved");
+});
+
+test("changing the recipient cancels approval", async () => {
+  await db.query("update proposals set client_email = 'else@example.com'");
+  assert.equal(await status(), "draft");
+});
+
+test("editing a section cancels approval", async () => {
+  await submit();
+  await decide(BOSS, "approved");
+  await db.query("update sections set body = 'Hello!'");
+  assert.equal(await status(), "draft");
+  await assert.rejects(begin("t1"), /Only an approved proposal/);
+});
+
+test("sending: no shortcut, no double send, failure is not 'sent', retry works", async () => {
+  await submit();
+  await decide(BOSS, "approved");
+  await assert.rejects(db.query("update proposals set status = 'sent'"), /No delivery exists/);
+
+  const first = await begin("t2");
+  await assert.rejects(begin("t3"), /duplicate key/);
+  await finish(first, "failed", "SMTP refused");
+  assert.equal(await status(), "approved");
+
+  await finish(await begin("t4"), "sent");
+  assert.equal(await status(), "sent");
+});
+
+test("editing a sent proposal starts revision 2 and leaves the sent copy frozen", async () => {
+  await db.query("update sections set body = 'Revised'");
+  const proposal = await one("select status, revision from proposals");
+  assert.deepEqual([proposal.status, proposal.revision], ["draft", 2]);
+  const sent = await one("select snapshot from deliveries where status = 'sent'");
+  assert.equal(sent.snapshot.sections[0].body, "Hello!");
+});
+
+test("the event log cannot be erased", async () => {
+  await assert.rejects(db.query("delete from events"), /append-only/);
+});
+
+test("a salesperson cannot write, promote themselves or call workflow functions", async () => {
+  await asUser(SAM, async () => {
+    assert.equal((await db.query("select * from proposals")).rows.length, 1);
+    await assert.rejects(db.query("update profiles set role = 'director'"), /permission denied/);
+    await assert.rejects(db.query("update proposals set status = 'approved'"), /permission denied/);
+    await assert.rejects(
+      db.query("select decide_proposal($1, $2, 'approved', 'x')", [P, BOSS]),
+      /permission denied/,
+    );
+  });
+});
+
+test("colleagues see nothing, directors see everything", async () => {
+  await asUser(OTHER, async () => {
+    assert.equal((await db.query("select * from proposals")).rows.length, 0);
+    assert.equal((await db.query("select * from sections")).rows.length, 0);
+  });
+  await asUser(BOSS, async () => {
+    assert.equal((await db.query("select * from proposals")).rows.length, 1);
+  });
+});
+
+test("a visitor who is not signed in sees nothing", async () => {
+  await db.exec("set role anon");
+  await assert.rejects(db.query("select * from proposals"), /permission denied/);
+});
