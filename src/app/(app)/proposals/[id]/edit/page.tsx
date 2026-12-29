@@ -1,4 +1,6 @@
+import { Words } from "@/components/words";
 import { notFound } from "next/navigation";
+import { Hero, Page } from "@/components/hero";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { IntakeForm } from "../../new/form";
@@ -14,12 +16,14 @@ export default async function EditDetails({ params }: PageProps<"/proposals/[id]
   const defaults = Object.fromEntries(Object.entries(p).map(([key, value]) => [key, value === null ? "" : String(value)]));
 
   return (
-    <section className="space-y-4">
-      <h1 className="text-xl font-semibold">Edit details</h1>
-      <p className="text-sm opacity-70">
-        Saving a change cancels any approval. The written sections are not rewritten: edit those on the proposal page.
-      </p>
+    <>
+      <Hero>
+        <h1 className="font-display text-4xl font-medium tracking-[-0.03em]"><Words text="Edit details" /></h1>
+        <p className="mt-1 text-foreground/60">Saving a change cancels any approval. Edit the written sections on the proposal page.</p>
+      </Hero>
+      <Page>
       <IntakeForm defaults={defaults} save={updateDetails} />
-    </section>
+      </Page>
+    </>
   );
 }

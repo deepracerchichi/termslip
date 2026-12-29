@@ -1,5 +1,6 @@
 "use client";
 
+import { ConfirmButton } from "@/components/confirm-button";
 import { useActionState } from "react";
 import type { ActionState } from "./actions";
 import { revokeLink, send, settleDelivery } from "./delivery-actions";
@@ -10,8 +11,8 @@ export type Delivery = {
 };
 
 const none: ActionState = { error: "" };
-const primary = "rounded-md bg-foreground px-4 py-2 text-sm text-background disabled:opacity-50";
-const secondary = "rounded-md border border-foreground/30 px-3 py-1 text-sm disabled:opacity-50";
+const primary = "btn-primary w-full break-all";
+const secondary = "btn-secondary !px-3 !py-1.5 !text-xs";
 const Problem = ({ text }: { text: string }) =>
   text ? <p role="alert" className="text-sm text-red-600">{text}</p> : null;
 
@@ -28,16 +29,16 @@ export function DeliveryPanel(props: {
       {props.canSend && (
         <form action={sendAction} data-form="send" className="space-y-2">
           {id}
-          <button disabled={sending} className={primary}>
+          <ConfirmButton disabled={sending} className={primary} title="Send to the client?" confirm="Send" body={`The approved document goes to ${props.recipient} by email. An email cannot be taken back.`}>
             {sending ? "Sending…" : `Send to ${props.recipient}`}
-          </button>
+          </ConfirmButton>
         </form>
       )}
       <Problem text={sendState.error || settleState.error || revokeState.error} />
 
-      {props.deliveries.length > 0 && <h2 className="font-semibold">Deliveries</h2>}
+      {props.deliveries.length > 0 && <h2 className="label">Deliveries</h2>}
       {props.deliveries.map((d) => (
-        <div key={d.id} className="space-y-1 rounded-md border border-foreground/15 p-3 text-sm">
+        <div key={d.id} className="space-y-1 rounded-lg border border-foreground/10 bg-surface p-3 text-sm">
           <p>
             {new Date(d.created_at).toLocaleString("en-GB", { timeZone: "UTC" })} UTC · {d.recipient} ·{" "}
             <strong className={d.status === "sent" ? "" : "text-red-600"}>{d.status}</strong>
@@ -57,7 +58,7 @@ export function DeliveryPanel(props: {
             <form action={revokeAction} data-form={`revoke-${d.id}`}>
               {id}
               <input type="hidden" name="deliveryId" value={d.id} />
-              <button disabled={revoking} className={secondary}>Revoke client link</button>
+              <ConfirmButton disabled={revoking} className={secondary} title="Revoke this link?" confirm="Revoke" body="The client will no longer be able to open the document from this email.">Revoke client link</ConfirmButton>
             </form>
           )}
         </div>

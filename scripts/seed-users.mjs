@@ -14,7 +14,8 @@ const accounts = [
 const { data: list, error: listError } = await admin.auth.admin.listUsers({ perPage: 1000 });
 if (listError) throw listError;
 
-for (const { prefix, role, full_name } of accounts) {
+for (const { prefix, role, full_name: fallback } of accounts) {
+  const full_name = env[`${prefix}_NAME`]?.trim() || fallback;
   const email = env[`${prefix}_EMAIL`]?.trim().toLowerCase();
   const password = env[`${prefix}_PASSWORD`];
   if (!email || !password || password.length < 12) {

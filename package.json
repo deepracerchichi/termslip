@@ -16,7 +16,10 @@
     "check:sign-in": "node --env-file=.env supabase/tests/sign-in-check.mjs",
     "check:draft": "node --env-file=.env supabase/tests/draft-check.mjs",
     "check:approval": "node --env-file=.env supabase/tests/approval-check.mjs",
-    "check:delivery": "node --env-file=.env supabase/tests/delivery-check.mjs"
+    "check:delivery": "node --env-file=.env supabase/tests/delivery-check.mjs",
+    "check:account": "node --env-file=.env supabase/tests/account-check.mjs",
+    "check:team": "node --env-file=.env supabase/tests/team-check.mjs",
+    "check:rewrite": "node --env-file=.env supabase/tests/regenerate-check.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

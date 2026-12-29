@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { documentTypes } from "@/lib/documents";
 import { logEvent } from "@/lib/events";
-import { intake, missingFlags } from "@/lib/intake";
+import { byField, intake, missingFlags } from "@/lib/intake";
 import { notify } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { FormState } from "../actions";
@@ -66,15 +66,29 @@ export async function decide(_state: ActionState, form: FormData) {
   return done(proposalId);
 }
 
+export async function setArchived(_state: ActionState, form: FormData) {
+  const user = await requireUser();
+  const proposalId = String(form.get("proposalId"));
+  const { error } = await createAdminClient().rpc("set_archived", { p: proposalId, actor: user.id, archived: form.get("archived") === "yes" });
+  return error ? { error: error.message } : done(proposalId);
+}
+
+export async function deleteDraft(_state: ActionState, form: FormData) {
+  const user = await requireUser();
+  const { error } = await createAdminClient().rpc("delete_draft", { p: String(form.get("proposalId")), actor: user.id });
+  if (error) return { error: error.message };
+  redirect("/");
+}
+
 export async function updateDetails(previous: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
   const proposalId = String(form.get("proposal_id"));
   const values = Object.fromEntries(
     [...form.entries()].filter((e): e is [string, string] => typeof e[1] === "string" && !e[0].startsWith("$")),
   );
-  const fail = (errors: string[]) => ({ errors, values, attempt: previous.attempt + 1 });
+  const fail = (errors: string[], fields?: Record<string, string>) => ({ errors, fields, values, attempt: previous.attempt + 1 });
   const parsed = intake.safeParse(values);
-  if (!parsed.success) return fail(parsed.error.issues.map((issue) => issue.message));
+  if (!parsed.success) return fail(parsed.error.issues.map((issue) => issue.message), byField(parsed.error.issues));
 
   // The document type decides the sections, so it cannot change after creation.
   const { doc_type, ...fields } = parsed.data;

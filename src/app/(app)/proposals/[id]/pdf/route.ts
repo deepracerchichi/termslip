@@ -1,4 +1,5 @@
 import { requireUser } from "@/lib/auth";
+import { logEvent } from "@/lib/events";
 import { today } from "@/lib/intake";
 import { pdfResponse, renderPdf } from "@/lib/pdf";
 import type { Snapshot } from "@/lib/snapshot";
@@ -7,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 
 // Preview for staff, marked as a draft until approved.
 export async function GET(_request: Request, { params }: RouteContext<"/proposals/[id]/pdf">) {
-  await requireUser();
+  const user = await requireUser();
   const { id } = await params;
   // Row level security decides whether this user may see the proposal at all.
   const visible = await (await createClient()).from("proposals").select("status").eq("id", id).maybeSingle();
@@ -17,5 +18,11 @@ export async function GET(_request: Request, { params }: RouteContext<"/proposal
   if (doc.error) return new Response("The PDF could not be created", { status: 500 });
   const snapshot = doc.data as Snapshot;
   const draft = !["approved", "sent"].includes(visible.data.status);
-  return pdfResponse(await renderPdf(snapshot, { issuedOn: today(), draft }), `preview ${snapshot.company_name}`);
+  try {
+    return pdfResponse(await renderPdf(snapshot, { issuedOn: today(), draft }), `preview ${snapshot.company_name}`);
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : String(cause);
+    await logEvent({ proposalId: id, actorId: user.id, action: "pdf_failed", ok: false, detail: { error: message } });
+    return new Response(`The PDF could not be created: ${message}`, { status: 500 });
+  }
 }

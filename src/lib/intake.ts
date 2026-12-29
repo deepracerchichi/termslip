@@ -35,6 +35,9 @@ export const intake = z.object({
   valid_until: date("Valid until").refine((d) => d >= today(), "Valid until cannot be in the past"),
 });
 
+export const byField = (issues: { path: PropertyKey[]; message: string }[]) =>
+  Object.fromEntries(issues.map((issue) => [String(issue.path[0]), issue.message]));
+
 export type Intake = z.infer<typeof intake>;
 
 /** Gaps that code can see for itself, without asking a model. */

@@ -1,5 +1,6 @@
 import "server-only";
 import nodemailer from "nodemailer";
+import { emailHtml, type Design } from "./email-template";
 
 type Mail = {
   to: string | string[];
@@ -7,9 +8,9 @@ type Mail = {
   text: string;
   replyTo?: string;
   attachments?: { filename: string; content: Buffer }[];
-};
+} & Design;
 
-export async function sendMail(mail: Mail) {
+export async function sendMail({ action, facts, ...mail }: Mail) {
   const transport = nodemailer.createTransport({
     service: "gmail",
     auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD },
@@ -17,7 +18,7 @@ export async function sendMail(mail: Mail) {
     greetingTimeout: 10_000,
     socketTimeout: 20_000,
   });
-  await transport.sendMail({ from: `Koya Talent <${process.env.GMAIL_USER}>`, ...mail });
+  await transport.sendMail({ from: `Koya Talent <${process.env.GMAIL_USER}>`, ...mail, html: emailHtml(mail.subject, mail.text, { action, facts }) });
 }
 
 // Only call a send "failed" when we know the message did not leave. Otherwise a retry

@@ -6,24 +6,31 @@ import { requireUser } from "@/lib/auth";
 import { documentTypes, type DocumentType } from "@/lib/documents";
 import { logEvent } from "@/lib/events";
 import { generateDraft, PROMPT_VERSION } from "@/lib/generation";
-import { intake, missingFlags } from "@/lib/intake";
+import { byField, intake, missingFlags } from "@/lib/intake";
+import { manualDraft } from "@/lib/manual-draft";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const MATERIAL_LIMIT = 50_000;
 const DAILY_GENERATIONS = 30;
 
-export type FormState = { errors: string[]; values: Record<string, string>; attempt: number };
+export type FormState = {
+  errors: string[];
+  /** Messages for particular fields, shown beside them. */
+  fields?: Record<string, string>;
+  values: Record<string, string>;
+  attempt: number;
+};
 
 export async function createProposal(previous: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
   const values = Object.fromEntries(
     [...form.entries()].filter((e): e is [string, string] => typeof e[1] === "string" && !e[0].startsWith("$")),
   );
-  const fail = (errors: string[]) => ({ errors, values, attempt: previous.attempt + 1 });
+  const fail = (errors: string[], fields?: Record<string, string>) => ({ errors, fields, values, attempt: previous.attempt + 1 });
   if (user.role !== "salesperson") return fail(["Only a salesperson can create proposals."]);
 
   const parsed = intake.safeParse(values);
-  if (!parsed.success) return fail(parsed.error.issues.map((issue) => issue.message));
+  if (!parsed.success) return fail(parsed.error.issues.map((issue) => issue.message), byField(parsed.error.issues));
 
   const materials: { name: string; content: string }[] = [];
   const notes = (values.notes ?? "").trim();
@@ -60,6 +67,12 @@ export async function createProposal(previous: FormState, form: FormData): Promi
     }
   }
   await logEvent({ proposalId: data.id, actorId: user.id, action: "created" });
+  // The draft is written straight away, the way they chose. If it fails, the proposal is
+  // already saved and its page shows why, with both options still there.
+  const draftNow = new FormData();
+  draftNow.set("proposalId", data.id);
+  if (values.drafter === "claude") await generate({ error: "" }, draftNow);
+  if (values.drafter === "manual") await writeWithoutAi({ error: "" }, draftNow);
   redirect(`/proposals/${data.id}`);
 }
 
@@ -73,7 +86,7 @@ export async function generate(_state: { error: string }, form: FormData): Promi
     .from("events")
     .select("id", { count: "exact", head: true })
     .eq("actor_id", user.id)
-    .in("action", ["generated", "generation_failed"])
+    .in("action", ["generated", "section_regenerated", "generation_failed"])
     .gte("created_at", since);
   if (used.error) return { error: "Could not check your daily limit. Please try again." };
   if ((used.count ?? 0) >= DAILY_GENERATIONS) return { error: "Daily generation limit reached." };
@@ -126,4 +139,86 @@ export async function generate(_state: { error: string }, form: FormData): Promi
     revalidatePath(`/proposals/${proposalId}`);
   }
   return { error: "" };
+}
+
+export async function regenerateSection(
+  _state: { error: string; previous?: string },
+  form: FormData,
+): Promise<{ error: string; previous?: string }> {
+  const user = await requireUser();
+  const proposalId = String(form.get("proposalId"));
+  const sectionId = String(form.get("sectionId"));
+  const admin = createAdminClient();
+
+  const since = new Date(Date.now() - 86_400_000).toISOString();
+  const used = await admin.from("events").select("id", { count: "exact", head: true })
+    .eq("actor_id", user.id).in("action", ["generated", "section_regenerated", "generation_failed"]).gte("created_at", since);
+  if (used.error) return { error: "Could not check your daily limit. Please try again." };
+  if ((used.count ?? 0) >= DAILY_GENERATIONS) return { error: "Daily generation limit reached." };
+
+  const found = await admin.from("proposals").select("*, sections(*), supporting_materials(id, name, content)")
+    .eq("id", proposalId).eq("owner_id", user.id).order("position", { referencedTable: "sections" }).maybeSingle();
+  const p = found.data;
+  const section = p?.sections.find((s: { id: string }) => s.id === sectionId);
+  if (!p || !section) return { error: "This is not your proposal." };
+
+  try {
+    const draft = await generateDraft({
+      docType: p.doc_type as DocumentType,
+      facts: {
+        client_name: p.client_name,
+        company_name: p.company_name,
+        client_needs_summary: p.client_needs_summary,
+        project_scope: p.project_scope,
+        goals_and_objectives: p.goals_and_objectives,
+        recommended_services: p.recommended_services,
+      },
+      materials: p.supporting_materials,
+      revise: {
+        key: section.key,
+        instruction: String(form.get("instruction") ?? "").trim().slice(0, 500),
+        document: p.sections.map((s: { title: string; body: string }) => ({ title: s.title, body: s.body })),
+      },
+    });
+    const saved = await admin.rpc("regenerate_section", {
+      section: sectionId,
+      actor: user.id,
+      new_body: draft.sections[0].body,
+      new_material_ids: draft.sections[0].material_ids,
+      new_flags: draft.gaps,
+      seen_version: Number(form.get("version")),
+      used_model: draft.model,
+      used_prompt: PROMPT_VERSION,
+      usage: draft.usage,
+    });
+    if (saved.error) throw new Error(saved.error.message);
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : String(cause);
+    await logEvent({ proposalId, actorId: user.id, action: "generation_failed", ok: false, detail: { error: message, section: section.key } });
+    revalidatePath(`/proposals/${proposalId}`);
+    return { error: `Rewrite failed, and your text is unchanged: ${message}` };
+  }
+  revalidatePath(`/proposals/${proposalId}`);
+  return { error: "", previous: section.body };
+}
+
+export async function writeWithoutAi(_state: { error: string }, form: FormData): Promise<{ error: string }> {
+  const user = await requireUser();
+  const proposalId = String(form.get("proposalId"));
+  const admin = createAdminClient();
+  const proposal = await admin.from("proposals").select("*").eq("id", proposalId).eq("owner_id", user.id).maybeSingle();
+  if (!proposal.data) return { error: "This is not your proposal." };
+
+  const p = proposal.data;
+  const saved = await admin.rpc("save_generation", {
+    p: proposalId,
+    actor: user.id,
+    new_sections: manualDraft(p.doc_type as DocumentType, p),
+    new_flags: missingFlags(p),
+    used_model: null,
+    used_prompt: null,
+    usage: {},
+  });
+  revalidatePath(`/proposals/${proposalId}`);
+  return { error: saved.error?.message ?? "" };
 }

@@ -203,3 +203,69 @@ test("edits are owner-only and stale saves are refused; flags need a note", asyn
   const statuses = (await db.query("select status from flags where proposal_id = $1 order by message", [id])).rows;
   assert.deepEqual(statuses.map((f) => f.status), ["resolved", "accepted"]);
 });
+
+test("a draft written without AI is marked human and cannot be submitted unfinished", async () => {
+  await db.exec("reset role; set role service_role");
+  const id = "cccccccc-cccc-cccc-cccc-cccccccccccc";
+  await db.query(
+    `insert into proposals (id, owner_id, client_name, client_email, company_name,
+       salesperson_name, date_of_call, client_needs_summary, project_scope, valid_until)
+     values ($1, $2, 'Cy', 'cy@example.com', 'Cove', 'Sam', current_date, 'N', 'S', current_date + 30)`,
+    [id, SAM],
+  );
+  const sections = [{ key: "a", title: "A", position: 1, body: "[TO COMPLETE: approach]", material_ids: [] }];
+  await db.query("select save_generation($1, $2, $3, '[]', null, null, '{}')", [id, SAM, JSON.stringify(sections)]);
+  const version = await one(
+    "select v.source from section_versions v join sections s on s.id = v.section_id where s.proposal_id = $1",
+    [id],
+  );
+  assert.equal(version.source, "human");
+  await assert.rejects(db.query("select submit_proposal($1, $2)", [id, SAM]), /TO COMPLETE/);
+});
+
+const Q = "cccccccc-9999-4999-8999-cccccccccccc";
+const sectionRow = (key) => one("select * from sections where proposal_id = $1 and key = $2", [Q, key]);
+
+test("rewriting one section leaves the others untouched and refuses stale text", async () => {
+  await db.exec(`
+    insert into proposals (id, owner_id, client_name, client_email, company_name,
+      salesperson_name, date_of_call, client_needs_summary, project_scope, valid_until)
+    values ('${Q}', '${SAM}', 'Ada', 'ada@example.com', 'Beta', 'Sam', current_date, 'Needs', 'Scope', current_date + 30);
+    insert into sections (proposal_id, key, title, position, body) values
+      ('${Q}', 'introduction', 'Introduction', 1, 'Old intro'), ('${Q}', 'scope', 'Scope', 2, 'Keep me');`);
+  const intro = await sectionRow("introduction");
+  const rewrite = (actor) => db.query(
+    "select regenerate_section($1, $2, 'New intro', '{}', '[]', $3, 'model', 'v', '{}')",
+    [intro.id, actor, intro.lock_version]);
+
+  await assert.rejects(rewrite(OTHER), /Only the owner/);
+  await rewrite(SAM);
+  assert.equal((await sectionRow("introduction")).body, "New intro");
+  assert.equal((await sectionRow("scope")).body, "Keep me");
+  await assert.rejects(rewrite(SAM), /changed after you opened it/);
+});
+
+test("if the log cannot be written, the step is not recorded as done", async () => {
+  await db.exec(`
+    reset role;
+    create function break_log() returns trigger language plpgsql as $$ begin raise exception 'log unavailable'; end $$;
+    create trigger broken before insert on public.events for each row execute function break_log();
+    set role service_role;`);
+  await assert.rejects(db.query("select submit_proposal($1, $2)", [Q, SAM]), /log unavailable/);
+  assert.equal((await one("select status from proposals where id = $1", [Q])).status, "draft");
+  await db.exec("reset role; drop trigger broken on public.events; set role service_role;");
+});
+
+test("only an untouched draft can be deleted; others are archived and kept", async () => {
+  await assert.rejects(db.query("select delete_draft($1, $2)", [P, SAM]), /only be archived/);
+  await assert.rejects(db.query("select set_archived($1, $2, true)", [P, OTHER]), /Only the owner or a director/);
+  const before = await status();
+  await db.query("select set_archived($1, $2, true)", [P, SAM]);
+  assert.equal(await status(), before);
+  await db.query("select set_archived($1, $2, false)", [P, BOSS]);
+
+  await assert.rejects(db.query("select delete_draft($1, $2)", [Q, OTHER]), /Only the owner/);
+  await db.query("select delete_draft($1, $2)", [Q, SAM]);
+  assert.equal(await one("select id from proposals where id = $1", [Q]), undefined);
+  assert.ok(await one("select 1 from events where proposal_id = $1 and action = 'deleted'", [Q]));
+});
