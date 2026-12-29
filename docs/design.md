@@ -29,7 +29,7 @@ Public sign-up is off. Accounts are created by a seed script.
 | Checks | Every server action verifies the user with Supabase and checks role and ownership. Route redirects are convenience only |
 | Database | Row level security as a second barrier |
 | Visibility | A salesperson sees their own proposals; the director sees all |
-| Guessing | Supabase rate limits; the same error for unknown email and wrong password |
+| Guessing | The same error for unknown email and wrong password, plus Supabase rate limits. Because sign-in goes through our server, those limits see the server's address and are shared by all users. A per-account limit in the app is a next step |
 | Leavers | An `active` flag, checked on every request |
 | Password reset | Admin script. Self-service reset is a later addition |
 | Second factor | Not enabled, so reviewers can use demo accounts. A real deployment would require it for directors, or use company single sign-on |

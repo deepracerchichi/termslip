@@ -1,15 +1,11 @@
 import type { NextConfig } from "next";
 
+// Every page shows one signed-in person's data, so the generator's shared
+// caching options (cacheComponents, partialPrefetching) are deliberately off.
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
   turbopack: {
     rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
-      },
+      "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" },
     },
   },
 };
