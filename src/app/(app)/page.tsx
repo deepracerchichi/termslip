@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
@@ -13,7 +14,14 @@ export default async function Dashboard() {
 
   return (
     <section className="space-y-4">
-      <h1 className="text-xl font-semibold">{user.role === "director" ? "All proposals" : "My proposals"}</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-semibold">{user.role === "director" ? "All proposals" : "My proposals"}</h1>
+        {user.role === "salesperson" && (
+          <Link className="rounded-md bg-foreground px-3 py-2 text-sm text-background" href="/proposals/new">
+            New proposal
+          </Link>
+        )}
+      </div>
       {proposals.length === 0 ? (
         <p className="opacity-70">No proposals yet.</p>
       ) : (

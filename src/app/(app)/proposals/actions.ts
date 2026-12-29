@@ -1,0 +1,128 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireUser } from "@/lib/auth";
+import { documentTypes, type DocumentType } from "@/lib/documents";
+import { logEvent } from "@/lib/events";
+import { generateDraft, PROMPT_VERSION } from "@/lib/generation";
+import { intake, missingFlags } from "@/lib/intake";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+const MATERIAL_LIMIT = 50_000;
+const DAILY_GENERATIONS = 30;
+
+export type FormState = { errors: string[]; values: Record<string, string>; attempt: number };
+
+export async function createProposal(previous: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const values = Object.fromEntries(
+    [...form.entries()].filter((e): e is [string, string] => typeof e[1] === "string" && !e[0].startsWith("$")),
+  );
+  const fail = (errors: string[]) => ({ errors, values, attempt: previous.attempt + 1 });
+  if (user.role !== "salesperson") return fail(["Only a salesperson can create proposals."]);
+
+  const parsed = intake.safeParse(values);
+  if (!parsed.success) return fail(parsed.error.issues.map((issue) => issue.message));
+
+  const materials: { name: string; content: string }[] = [];
+  const notes = (values.notes ?? "").trim();
+  if (notes) materials.push({ name: "Pasted notes", content: notes });
+  const file = form.get("file");
+  if (file instanceof File && file.size > 0) {
+    if (!/\.(txt|md)$/i.test(file.name)) return fail(["Upload a .txt or .md file."]);
+    if (file.size > MATERIAL_LIMIT * 4) return fail(["The file is too large."]);
+    materials.push({ name: file.name, content: await file.text() });
+  }
+  if (materials.some((m) => m.content.length > MATERIAL_LIMIT)) {
+    return fail([`Supporting material is limited to ${MATERIAL_LIMIT.toLocaleString("en")} characters each.`]);
+  }
+
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("proposals")
+    .insert({ ...parsed.data, owner_id: user.id, terms: documentTypes[parsed.data.doc_type].terms })
+    .select("id")
+    .single();
+  if (error) {
+    console.error("create proposal failed", error.message);
+    return fail(["The proposal could not be saved. Please try again."]);
+  }
+  if (materials.length) {
+    const saved = await admin
+      .from("supporting_materials")
+      .insert(materials.map((m) => ({ ...m, proposal_id: data.id })));
+    if (saved.error) {
+      // Better no proposal than one that silently lost its material.
+      await admin.from("proposals").delete().eq("id", data.id);
+      console.error("save material failed", saved.error.message);
+      return fail(["The supporting material could not be saved. Please try again."]);
+    }
+  }
+  await logEvent({ proposalId: data.id, actorId: user.id, action: "created" });
+  redirect(`/proposals/${data.id}`);
+}
+
+export async function generate(proposalId: string): Promise<{ error: string }> {
+  const user = await requireUser();
+  const admin = createAdminClient();
+
+  const since = new Date(Date.now() - 86_400_000).toISOString();
+  const used = await admin
+    .from("events")
+    .select("id", { count: "exact", head: true })
+    .eq("actor_id", user.id)
+    .in("action", ["generated", "generation_failed"])
+    .gte("created_at", since);
+  if (used.error) return { error: "Could not check your daily limit. Please try again." };
+  if ((used.count ?? 0) >= DAILY_GENERATIONS) return { error: "Daily generation limit reached." };
+
+  // Claim the proposal so a double click cannot start two paid calls.
+  const stale = new Date(Date.now() - 5 * 60_000).toISOString();
+  const claim = await admin
+    .from("proposals")
+    .update({ generating_since: new Date().toISOString() })
+    .eq("id", proposalId)
+    .eq("owner_id", user.id)
+    .or(`generating_since.is.null,generating_since.lt.${stale}`)
+    .select("*, sections(id), supporting_materials(id, name, content)")
+    .maybeSingle();
+  if (claim.error) return { error: "Could not start generation. Please try again." };
+  if (!claim.data) return { error: "A draft is already being generated, or this is not your proposal." };
+
+  const p = claim.data;
+  try {
+    if (p.sections.length) return { error: "This proposal already has content." };
+    const draft = await generateDraft({
+      docType: p.doc_type as DocumentType,
+      facts: {
+        client_name: p.client_name,
+        company_name: p.company_name,
+        client_needs_summary: p.client_needs_summary,
+        project_scope: p.project_scope,
+        goals_and_objectives: p.goals_and_objectives,
+        recommended_services: p.recommended_services,
+      },
+      materials: p.supporting_materials,
+    });
+    const saved = await admin.rpc("save_generation", {
+      p: proposalId,
+      actor: user.id,
+      new_sections: draft.sections,
+      new_flags: [...missingFlags(p), ...draft.gaps],
+      used_model: draft.model,
+      used_prompt: PROMPT_VERSION,
+      usage: draft.usage,
+    });
+    if (saved.error) throw new Error(`The draft could not be saved: ${saved.error.message}`);
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : String(cause);
+    await logEvent({ proposalId, actorId: user.id, action: "generation_failed", ok: false, detail: { error: message } });
+    return { error: `Generation failed: ${message}` };
+  } finally {
+    const released = await admin.from("proposals").update({ generating_since: null }).eq("id", proposalId);
+    if (released.error) console.error("release lock failed", released.error.message);
+    revalidatePath(`/proposals/${proposalId}`);
+  }
+  return { error: "" };
+}

@@ -110,7 +110,7 @@ draft ──submit──> pending_approval ──approve──> approved ──s
 | `proposals` | Intake fields, document type, status, owner |
 | `supporting_materials` | Notes and extracted file text |
 | `sections` | Current text of each section |
-| `section_versions` | Every earlier text, with author and source (AI or human); for AI text, the model, prompt version, tokens and cost |
+| `section_versions` | Every earlier text, with author and source (AI or human); for AI text, the model and prompt version. Tokens and cost are logged per call in `events` |
 | `flags` | Missing or unsupported items, and how each was resolved |
 | `approvals` | Decision, director, comment, content hash |
 | `deliveries` | Each send attempt, frozen content, hashed link token, result |

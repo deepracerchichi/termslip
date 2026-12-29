@@ -158,3 +158,25 @@ test("a visitor who is not signed in sees nothing", async () => {
   await db.exec("set role anon");
   await assert.rejects(db.query("select * from proposals"), /permission denied/);
 });
+
+test("a generated draft saves completely or not at all", async () => {
+  await db.exec("reset role; set role service_role");
+  const id = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+  await db.query(
+    `insert into proposals (id, owner_id, client_name, client_email, company_name,
+       salesperson_name, date_of_call, client_needs_summary, project_scope, valid_until)
+     values ($1, $2, 'Bo', 'bo@example.com', 'Bolt', 'Sam', current_date, 'N', 'S', current_date + 30)`,
+    [id, SAM],
+  );
+  const section = (key, body) => ({ key, title: key, position: 1, body, material_ids: [] });
+  const save = (actor, sections) =>
+    db.query("select save_generation($1, $2, $3, '[]', 'm', 'v1', '{}')", [id, actor, JSON.stringify(sections)]);
+  const count = async () => (await one("select count(*)::int as n from sections where proposal_id = $1", [id])).n;
+
+  await assert.rejects(save(OTHER, [section("a", "x")]), /Only the owner/);
+  await assert.rejects(save(SAM, [section("a", "x"), section("b", null)]), /null value/);
+  assert.equal(await count(), 0);
+  await save(SAM, [section("a", "x")]);
+  await assert.rejects(save(SAM, [section("c", "y")]), /already has content/);
+  assert.equal(await count(), 1);
+});
