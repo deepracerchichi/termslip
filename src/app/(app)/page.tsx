@@ -27,11 +27,16 @@ export default async function Dashboard() {
       ) : (
         <ul className="divide-y divide-foreground/10">
           {proposals.map((proposal) => (
-            <li key={proposal.id} className="flex justify-between py-3">
-              <span>
-                {proposal.company_name} · {proposal.client_name}
-              </span>
-              <span className="text-sm opacity-70">{proposal.status.replaceAll("_", " ")}</span>
+            <li key={proposal.id}>
+              <Link className="flex items-center justify-between gap-4 px-2 py-3 hover:bg-foreground/5" href={`/proposals/${proposal.id}`}>
+                <span>
+                  {proposal.company_name} · {proposal.client_name}
+                </span>
+                <span className="flex items-center gap-4 text-sm">
+                  <span className="opacity-70">{proposal.status.replaceAll("_", " ")}</span>
+                  <span className="rounded-md border border-foreground/30 px-3 py-1">Open →</span>
+                </span>
+              </Link>
             </li>
           ))}
         </ul>
