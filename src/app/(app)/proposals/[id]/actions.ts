@@ -1,0 +1,111 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireUser } from "@/lib/auth";
+import { documentTypes } from "@/lib/documents";
+import { logEvent } from "@/lib/events";
+import { intake, missingFlags } from "@/lib/intake";
+import { notify } from "@/lib/notify";
+import { createAdminClient } from "@/lib/supabase/admin";
+import type { FormState } from "../actions";
+
+export type ActionState = { error: string };
+const done = (proposalId: string) => {
+  revalidatePath(`/proposals/${proposalId}`);
+  return { error: "" };
+};
+
+// Every rule about who may do what is enforced again inside these database functions.
+export async function saveSection(_state: ActionState, form: FormData) {
+  const user = await requireUser();
+  const proposalId = String(form.get("proposalId"));
+  const { error } = await createAdminClient().rpc("save_section", {
+    section: String(form.get("sectionId")),
+    actor: user.id,
+    new_body: String(form.get("body") ?? "").replaceAll("\r\n", "\n").trim().slice(0, 20_000),
+    seen_version: Number(form.get("version")),
+  });
+  return error ? { error: error.message } : done(proposalId);
+}
+
+export async function closeFlag(_state: ActionState, form: FormData) {
+  const user = await requireUser();
+  const proposalId = String(form.get("proposalId"));
+  const { error } = await createAdminClient().rpc("close_flag", {
+    flag: String(form.get("flagId")),
+    actor: user.id,
+    note: String(form.get("note") ?? "").slice(0, 1000),
+  });
+  return error ? { error: error.message } : done(proposalId);
+}
+
+export async function submitForApproval(_state: ActionState, form: FormData) {
+  const user = await requireUser();
+  const proposalId = String(form.get("proposalId"));
+  const { error } = await createAdminClient().rpc("submit_proposal", { p: proposalId, actor: user.id });
+  if (error) return { error: error.message };
+  await notify(proposalId, user.id, "submitted");
+  return done(proposalId);
+}
+
+export async function decide(_state: ActionState, form: FormData) {
+  const user = await requireUser();
+  const proposalId = String(form.get("proposalId"));
+  const decision = form.get("decision") === "approved" ? "approved" : "returned";
+  const note = String(form.get("note") ?? "").trim().slice(0, 2000);
+  const { error } = await createAdminClient().rpc("decide_proposal", {
+    p: proposalId,
+    actor: user.id,
+    decision,
+    reviewed_hash: String(form.get("reviewedHash")),
+    note: note || null,
+  });
+  if (error) return { error: error.message };
+  await notify(proposalId, user.id, decision, note);
+  return done(proposalId);
+}
+
+export async function updateDetails(previous: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const proposalId = String(form.get("proposal_id"));
+  const values = Object.fromEntries(
+    [...form.entries()].filter((e): e is [string, string] => typeof e[1] === "string" && !e[0].startsWith("$")),
+  );
+  const fail = (errors: string[]) => ({ errors, values, attempt: previous.attempt + 1 });
+  const parsed = intake.safeParse(values);
+  if (!parsed.success) return fail(parsed.error.issues.map((issue) => issue.message));
+
+  // The document type decides the sections, so it cannot change after creation.
+  const { doc_type, ...fields } = parsed.data;
+  const admin = createAdminClient();
+  const updated = await admin
+    .from("proposals")
+    .update({ ...fields, terms: documentTypes[doc_type].terms })
+    .eq("id", proposalId)
+    .eq("owner_id", user.id)
+    .eq("doc_type", doc_type)
+    .select("id, sections(id)")
+    .maybeSingle();
+  if (updated.error || !updated.data) return fail(["The changes could not be saved."]);
+
+  // Re-run the code checks, so a flag disappears once its field is filled in.
+  const automatic = missingFlags({
+    price_amount: null,
+    proposed_timeline: null,
+    goals_and_objectives: null,
+    recommended_services: null,
+  }).map((f) => f.message);
+  if (updated.data.sections.length) {
+    await admin.from("flags").delete().eq("proposal_id", proposalId).eq("status", "open").in("message", automatic);
+    const closed = await admin.from("flags").select("message").eq("proposal_id", proposalId).neq("status", "open");
+    const known = new Set(closed.data?.map((f) => f.message));
+    const missing = missingFlags(fields).filter((f) => !known.has(f.message));
+    if (missing.length) {
+      const added = await admin.from("flags").insert(missing.map((f) => ({ ...f, proposal_id: proposalId })));
+      if (added.error) return fail(["Saved, but the missing-information checks failed. Save again."]);
+    }
+  }
+  await logEvent({ proposalId, actorId: user.id, action: "details_edited" });
+  redirect(`/proposals/${proposalId}`);
+}

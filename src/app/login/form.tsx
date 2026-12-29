@@ -9,7 +9,7 @@ export function SignInForm() {
   const [state, action, pending] = useActionState(signIn, { error: "", email: "" });
 
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} data-form="signin" className="space-y-4">
       <label className="block space-y-1">
         <span className="text-sm">Email</span>
         <input className={field} type="email" name="email" autoComplete="username" required defaultValue={state.email} />

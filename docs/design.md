@@ -125,7 +125,7 @@ Row level security is on for every table. State changes happen only through serv
 - **Untrusted input.** Supporting material is passed as reference data, not as instructions.
 - **Traceability.** Each section records which supporting material it used.
 - **Grounding check.** Code finds amounts, percentages, dates and durations in the narrative and checks each against the inputs. A second Claude pass looks for unsupported promises. Findings become flags.
-- **Flags block approval.** The salesperson edits the text, or the director accepts the flag with a written reason.
+- **Flags block approval.** The salesperson fixes the issue and records what they did, or the director accepts the flag with a written reason. Both notes are visible at review.
 - **Failures.** Timeouts, rate limits, refusals, truncated or invalid output are logged and shown. Existing sections are never overwritten by a failed call.
 - **Models.** `claude-haiku-5-5` writes and reviews. Writing and review models are separate environment variables. Before submission, about five sample inputs are compared against `claude-sonnet-5-6`; the writing model changes only if the difference is visible. Project API budget: $10.
 

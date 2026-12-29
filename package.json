@@ -14,7 +14,8 @@
     "test:db": "node --test supabase/tests/rules.test.mjs",
     "check:live": "node --env-file=.env supabase/tests/live-check.mjs",
     "check:sign-in": "node --env-file=.env supabase/tests/sign-in-check.mjs",
-    "check:draft": "node --env-file=.env supabase/tests/draft-check.mjs"
+    "check:draft": "node --env-file=.env supabase/tests/draft-check.mjs",
+    "check:approval": "node --env-file=.env supabase/tests/approval-check.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

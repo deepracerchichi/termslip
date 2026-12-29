@@ -1,9 +1,14 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { documentTypes, type DocumentType } from "@/lib/documents";
 import { formatMoney } from "@/lib/money";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { DecisionForm, FlagForm, SectionEditor, SubmitButton } from "./forms";
 import { GenerateButton } from "./generate-button";
+
+type Flag = { id: string; message: string; status: string; resolution_note: string | null };
 
 // Generation can take a while on the host.
 export const maxDuration = 120;
@@ -12,6 +17,8 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
   const user = await requireUser();
   const { id } = await params;
   const supabase = await createClient();
+  // Taken before the content is read: if anything changes in between, approval is refused.
+  const version = await createAdminClient().rpc("proposal_hash", { p: id });
   // Row level security returns nothing for a proposal this user may not see.
   const { data: p, error } = await supabase
     .from("proposals")
@@ -23,12 +30,18 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
   if (!p) notFound();
 
   // The log has no foreign key to proposals (it outlives them), so it is read separately.
-  const log = await supabase.from("events").select("ok, detail, created_at").eq("proposal_id", p.id).order("id");
+  const log = await supabase.from("events").select("ok, action, detail, created_at").eq("proposal_id", p.id).order("id");
   if (log.error) throw new Error(`Could not load the history: ${log.error.message}`);
   const events = log.data;
 
   const materialName = new Map<string, string>(p.supporting_materials.map((m: { id: string; name: string }) => [m.id, m.name]));
   const failure = events.at(-1)?.ok === false ? events.at(-1) : null;
+  const reviews = await supabase.from("approvals").select("decision, comment").eq("proposal_id", p.id).order("created_at");
+  if (reviews.error) throw new Error(`Could not load the reviews: ${reviews.error.message}`);
+  const isOwner = user.id === p.owner_id;
+  const isReviewer = user.role === "director" && !isOwner;
+  const openFlags = p.flags.filter((f: Flag) => f.status === "open");
+  const latest = reviews.data.at(-1);
   const cost = events.reduce((sum, e) => sum + Number(e.detail?.cost_usd ?? 0), 0);
 
   return (
@@ -46,21 +59,36 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
         </p>
       )}
 
-      {p.sections.length === 0 && user.id === p.owner_id && <GenerateButton proposalId={p.id} />}
+      {latest?.decision === "returned" && p.status !== "approved" && p.status !== "sent" && (
+        <p className="rounded-md border border-amber-500 p-3 text-sm">Director comment: {latest.comment}</p>
+      )}
+
+      {isOwner && <Link className="text-sm underline" href={`/proposals/${p.id}/edit`}>Edit details, price or recipient</Link>}
+      {p.sections.length === 0 && isOwner && <GenerateButton proposalId={p.id} />}
 
       {p.flags.length > 0 && (
         <section className="rounded-md border border-amber-500 p-3">
-          <h2 className="font-semibold">Needs confirmation ({p.flags.length})</h2>
-          <ul className="list-disc pl-5 text-sm">
-            {p.flags.map((f: { id: string; message: string }) => <li key={f.id}>{f.message}</li>)}
+          <h2 className="font-semibold">Needs confirmation ({openFlags.length} open)</h2>
+          <ul className="space-y-2 text-sm">
+            {p.flags.map((f: Flag) => (
+              <li key={f.id}>
+                <p className={f.status === "open" ? "" : "line-through opacity-60"}>{f.message}</p>
+                {f.status === "open" ? (
+                  (isOwner || isReviewer) && <FlagForm proposalId={p.id} flagId={f.id} isOwner={isOwner} />
+                ) : (
+                  <p className="opacity-60">{f.status}: {f.resolution_note}</p>
+                )}
+              </li>
+            ))}
           </ul>
         </section>
       )}
 
-      {p.sections.map((s: { id: string; title: string; body: string; material_ids: string[] }) => (
+      {p.sections.map((s: { id: string; title: string; body: string; material_ids: string[]; lock_version: number }) => (
         <section key={s.id} className="space-y-1">
           <h2 className="font-semibold">{s.title}</h2>
           <p className="whitespace-pre-wrap">{s.body}</p>
+          {isOwner && <SectionEditor proposalId={p.id} id={s.id} body={s.body} version={s.lock_version} />}
           {s.material_ids.length > 0 && (
             <p className="text-xs opacity-60">
               Used supporting material: {s.material_ids.map((m: string) => materialName.get(m)).join(", ")}
@@ -87,6 +115,22 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
           </section>
         </>
       )}
+      {isOwner && p.sections.length > 0 && (p.status === "draft" || p.status === "changes_requested") && (
+        <SubmitButton proposalId={p.id} />
+      )}
+      {isReviewer && p.status === "pending_approval" && version.data && <DecisionForm proposalId={p.id} hash={version.data} />}
+
+      <details className="text-sm">
+        <summary className="cursor-pointer font-semibold">History</summary>
+        <ul className="mt-2 space-y-1">
+          {events.map((e, i) => (
+            <li key={i} className={e.ok ? "" : "text-red-600"}>
+              {new Date(e.created_at).toLocaleString("en-GB", { timeZone: "UTC" })} UTC · {e.action.replaceAll("_", " ")}
+              {e.detail?.error ? `: ${e.detail.error}` : ""}
+            </li>
+          ))}
+        </ul>
+      </details>
     </article>
   );
 }
