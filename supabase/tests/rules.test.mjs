@@ -180,3 +180,26 @@ test("a generated draft saves completely or not at all", async () => {
   await assert.rejects(save(SAM, [section("c", "y")]), /already has content/);
   assert.equal(await count(), 1);
 });
+
+test("edits are owner-only and stale saves are refused; flags need a note", async () => {
+  await db.exec("reset role; set role service_role");
+  const id = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+  const section = await one("select id, lock_version from sections where proposal_id = $1", [id]);
+  const save = (actor, body, version) =>
+    db.query("select save_section($1, $2, $3, $4)", [section.id, actor, body, version]);
+
+  await assert.rejects(save(BOSS, "x2", 1), /Only the owner/);
+  await assert.rejects(save(SAM, "  ", 1), /cannot be empty/);
+  await save(SAM, "x2", section.lock_version);
+  await assert.rejects(save(SAM, "x3", section.lock_version), /changed after you opened it/);
+
+  await db.query("insert into flags (proposal_id, kind, message) values ($1, 'missing', 'A'), ($1, 'missing', 'B')", [id]);
+  const [a, b] = (await db.query("select id from flags where proposal_id = $1 order by message", [id])).rows;
+  const close = (flag, actor, note) => db.query("select close_flag($1, $2, $3)", [flag, actor, note]);
+  await assert.rejects(close(a.id, OTHER, "n"), /Not allowed/);
+  await assert.rejects(close(a.id, SAM, " "), /note/);
+  await close(a.id, SAM, "added it");
+  await close(b.id, BOSS, "fine to send");
+  const statuses = (await db.query("select status from flags where proposal_id = $1 order by message", [id])).rows;
+  assert.deepEqual(statuses.map((f) => f.status), ["resolved", "accepted"]);
+});

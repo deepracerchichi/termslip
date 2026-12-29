@@ -12,6 +12,11 @@ export default async function Dashboard() {
     .order("updated_at", { ascending: false });
   if (error) throw new Error(`Could not load proposals: ${error.message}`);
 
+  // A director sees what is waiting for them first.
+  if (user.role === "director") {
+    proposals.sort((a, b) => Number(b.status === "pending_approval") - Number(a.status === "pending_approval"));
+  }
+
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between">

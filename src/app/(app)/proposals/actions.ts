@@ -63,8 +63,9 @@ export async function createProposal(previous: FormState, form: FormData): Promi
   redirect(`/proposals/${data.id}`);
 }
 
-export async function generate(proposalId: string): Promise<{ error: string }> {
+export async function generate(_state: { error: string }, form: FormData): Promise<{ error: string }> {
   const user = await requireUser();
+  const proposalId = String(form.get("proposalId"));
   const admin = createAdminClient();
 
   const since = new Date(Date.now() - 86_400_000).toISOString();

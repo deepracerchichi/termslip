@@ -8,7 +8,7 @@ const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SECRET_KEY
 });
 const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 const cookie = jar(
-  await submit("/login", { email: env.SEED_SALESPERSON_EMAIL, password: env.SEED_SALESPERSON_PASSWORD }),
+  await submit("/login", "signin", { email: env.SEED_SALESPERSON_EMAIL, password: env.SEED_SALESPERSON_PASSWORD }),
 );
 
 const common = {
@@ -27,11 +27,11 @@ const common = {
 };
 
 async function draft(label, fields) {
-  const created = await submit("/proposals/new", { ...common, ...fields }, cookie);
+  const created = await submit("/proposals/new", "intake", { ...common, ...fields }, cookie);
   const path = created.headers.get("location");
   check(path?.startsWith("/proposals/"), `${label}: proposal saved`);
   const started = Date.now();
-  await (await submit(path, {}, cookie)).text();
+  await (await submit(path, "generate", {}, cookie)).text();
   const { data } = await admin
     .from("proposals")
     .select("*, sections(*), flags(message)")

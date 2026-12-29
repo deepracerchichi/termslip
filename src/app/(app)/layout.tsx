@@ -12,7 +12,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <span>
             {user.fullName} · {user.role === "director" ? "Sales Director" : "Salesperson"}
           </span>
-          <form action={signOut}>
+          <form action={signOut} data-form="signout">
             <button className="underline">Sign out</button>
           </form>
         </div>
