@@ -20,7 +20,9 @@ export async function proxy(request: NextRequest) {
   });
 
   const { data } = await supabase.auth.getClaims();
-  if (!data?.claims && request.nextUrl.pathname !== "/login") {
+  const { pathname } = request.nextUrl;
+  // Clients have no account: /p/ links are checked by their token instead.
+  if (!data?.claims && pathname !== "/login" && !pathname.startsWith("/p/")) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
   return response;

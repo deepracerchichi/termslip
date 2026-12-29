@@ -23,7 +23,7 @@ export async function notify(proposalId: string, actorId: string, about: "submit
       returned: `Changes requested: ${company}`,
     }[about];
     const lines = [subject, note ? `\nComment: ${note}` : "", `\n${process.env.APP_URL}/proposals/${proposalId}`];
-    await sendMail(found.data.map((p) => p.email), subject, lines.join("\n"));
+    await sendMail({ to: found.data.map((p) => p.email), subject, text: lines.join("\n") });
     await logEvent({ proposalId, actorId, action: "notification_sent", detail: { about } });
   } catch (cause) {
     const error = cause instanceof Error ? cause.message : String(cause);

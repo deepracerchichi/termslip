@@ -13,8 +13,8 @@ const unescape = (s) => s.replaceAll("&quot;", '"').replaceAll("&#x27;", "'").re
 // Submits a server-rendered form the way a browser without JavaScript would.
 // `name` picks the form by its data-form attribute. `viewer` fetches the page as someone
 // else, to replay a form a user was never shown.
-export async function submit(path, name, fields, cookie = "", viewer = cookie) {
-  const page = await (await get(path, viewer)).text();
+export async function submit(path, name, fields, cookie = "", viewer = cookie, saved = null) {
+  const page = saved ?? (await (await get(path, viewer)).text());
   const html = page.match(new RegExp(`<form[^>]*data-form="${name}"[\\s\\S]*?</form>`))?.[0];
   if (!html) throw new Error(`No "${name}" form on ${path}`);
   const form = new FormData();

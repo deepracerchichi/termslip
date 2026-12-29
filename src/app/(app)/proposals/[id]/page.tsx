@@ -5,6 +5,7 @@ import { documentTypes, type DocumentType } from "@/lib/documents";
 import { formatMoney } from "@/lib/money";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { DeliveryPanel } from "./delivery-panel";
 import { DecisionForm, FlagForm, SectionEditor, SubmitButton } from "./forms";
 import { GenerateButton } from "./generate-button";
 
@@ -42,6 +43,12 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
   const isReviewer = user.role === "director" && !isOwner;
   const openFlags = p.flags.filter((f: Flag) => f.status === "open");
   const latest = reviews.data.at(-1);
+  const deliveries = await supabase.from("deliveries")
+    .select("id, recipient, status, error, created_at, revoked_at, content_hash")
+    .eq("proposal_id", p.id).order("created_at", { ascending: false });
+  if (deliveries.error) throw new Error(`Could not load deliveries: ${deliveries.error.message}`);
+  const inFlight = deliveries.data.some((d) => d.content_hash === version.data && d.status !== "failed");
+  const canSend = p.status === "approved" && (isOwner || isReviewer) && !inFlight;
   const cost = events.reduce((sum, e) => sum + Number(e.detail?.cost_usd ?? 0), 0);
 
   return (
@@ -119,6 +126,11 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
         <SubmitButton proposalId={p.id} />
       )}
       {isReviewer && p.status === "pending_approval" && version.data && <DecisionForm proposalId={p.id} hash={version.data} />}
+
+      <DeliveryPanel proposalId={p.id} recipient={p.client_email} canSend={canSend} deliveries={deliveries.data} />
+      {p.sections.length > 0 && (
+        <a className="text-sm underline" href={`/proposals/${p.id}/pdf`} target="_blank">Preview PDF</a>
+      )}
 
       <details className="text-sm">
         <summary className="cursor-pointer font-semibold">History</summary>
