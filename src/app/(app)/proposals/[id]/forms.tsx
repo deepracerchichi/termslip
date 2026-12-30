@@ -1,11 +1,13 @@
 "use client";
 
+import { ConfirmButton } from "@/components/confirm-button";
 import { useActionState } from "react";
-import { closeFlag, decide, saveSection, submitForApproval, type ActionState } from "./actions";
+import { regenerateSection } from "../actions";
+import { closeFlag, decide, deleteDraft, setArchived, saveSection, submitForApproval, type ActionState } from "./actions";
 
-const box = "w-full rounded-md border border-foreground/20 bg-background px-3 py-2 text-sm";
-const primary = "rounded-md bg-foreground px-4 py-2 text-sm text-background disabled:opacity-50";
-const secondary = "rounded-md border border-foreground/30 px-4 py-2 text-sm disabled:opacity-50";
+const area = "box block w-full text-[15px] !outline-none focus:border-brand";
+const primary = "btn-primary w-full";
+const secondary = "btn-secondary";
 const none: ActionState = { error: "" };
 
 const Problem = ({ text }: { text: string }) =>
@@ -15,16 +17,46 @@ export function SectionEditor(props: { proposalId: string; id: string; body: str
   const [state, action, pending] = useActionState(saveSection, none);
   return (
     <details>
-      <summary className="cursor-pointer text-sm underline">Edit</summary>
+      <summary className="label w-fit cursor-pointer !text-brand hover:underline">Edit this section</summary>
       {/* The key reloads the text after a successful save. */}
       <form key={props.version} action={action} data-form={`section-${props.id}`} className="mt-2 space-y-2">
         <input type="hidden" name="proposalId" value={props.proposalId} />
         <input type="hidden" name="sectionId" value={props.id} />
         <input type="hidden" name="version" value={props.version} />
-        <textarea className={box} name="body" rows={8} required defaultValue={props.body} />
+        <textarea className={area} name="body" rows={8} required defaultValue={props.body} />
         <Problem text={state.error} />
         <button disabled={pending} className={secondary}>{pending ? "Saving…" : "Save section"}</button>
       </form>
+    </details>
+  );
+}
+
+export function RegenerateForm(props: { proposalId: string; id: string; version: number }) {
+  const [state, action, pending] = useActionState(regenerateSection, none);
+  const [undone, undo, undoing] = useActionState(saveSection, none);
+  const hidden = (
+    <>
+      <input type="hidden" name="proposalId" value={props.proposalId} />
+      <input type="hidden" name="sectionId" value={props.id} />
+      <input type="hidden" name="version" value={props.version} />
+    </>
+  );
+  return (
+    <details>
+      <summary className="label w-fit cursor-pointer !text-brand hover:underline">Rewrite with Claude</summary>
+      <form action={action} data-form={`regenerate-${props.id}`} className="mt-2 flex flex-wrap gap-2">
+        {hidden}
+        <input className={`${area} min-w-60 flex-1`} name="instruction" maxLength={500} placeholder="What should change? (optional)" />
+        <button disabled={pending} className={secondary}>{pending ? "Rewriting…" : "Rewrite this section"}</button>
+      </form>
+      <Problem text={state.error || undone.error} />
+      {"previous" in state && typeof state.previous === "string" && (
+        <form action={undo} className="mt-2 text-sm">
+          {hidden}
+          <input type="hidden" name="body" value={state.previous} />
+          Rewritten. <button disabled={undoing} className="text-brand underline underline-offset-4">Put the old text back</button>
+        </form>
+      )}
     </details>
   );
 }
@@ -35,12 +67,42 @@ export function FlagForm(props: { proposalId: string; flagId: string; isOwner: b
     <form action={action} data-form={`flag-${props.flagId}`} className="mt-1 space-y-1">
       <input type="hidden" name="proposalId" value={props.proposalId} />
       <input type="hidden" name="flagId" value={props.flagId} />
-      <div className="flex gap-2">
-        <input className={box} name="note" required placeholder={props.isOwner ? "What did you do about it?" : "Why is this acceptable?"} />
+      <div className="flex flex-col gap-2">
+        <input className={area} name="note" required placeholder={props.isOwner ? "What did you do about it?" : "Why is this acceptable?"} />
         <button disabled={pending} className={secondary}>{props.isOwner ? "Resolve" : "Accept"}</button>
       </div>
       <Problem text={state.error} />
     </form>
+  );
+}
+
+export function ProposalTidy({ proposalId, company, archived, canDelete }: { proposalId: string; company: string; archived: boolean; canDelete: boolean }) {
+  const [state, action, pending] = useActionState(setArchived, none);
+  const [removed, remove, removing] = useActionState(deleteDraft, none);
+  const id = <input type="hidden" name="proposalId" value={proposalId} />;
+  const quiet = "text-xs font-medium uppercase tracking-[0.84px] text-muted underline-offset-4 hover:text-brand hover:underline disabled:opacity-50";
+
+  return (
+    <div className="space-y-2 border-t border-foreground/10 pt-3">
+      <div className="flex flex-wrap gap-x-5 gap-y-2">
+        <form action={action} data-form="archive">
+          {id}
+          <input type="hidden" name="archived" value={archived ? "no" : "yes"} />
+          {archived ? (
+            <button disabled={pending} className={quiet}>Restore</button>
+          ) : (
+            <ConfirmButton disabled={pending} className={quiet} title="Archive this?" confirm="Archive" body={`${company} leaves your lists. Nothing is deleted and you can restore it. Any client link you sent keeps working until you revoke it.`}>Archive</ConfirmButton>
+          )}
+        </form>
+        {canDelete && (
+          <form action={remove} data-form="delete">
+            {id}
+            <ConfirmButton disabled={removing} className={quiet} title="Delete this draft?" confirm="Delete" body={`The draft for ${company} will be gone for good. This cannot be undone.`}>Delete</ConfirmButton>
+          </form>
+        )}
+      </div>
+      <Problem text={state.error || removed.error} />
+    </div>
   );
 }
 
@@ -58,13 +120,13 @@ export function SubmitButton({ proposalId }: { proposalId: string }) {
 export function DecisionForm({ proposalId, hash }: { proposalId: string; hash: string }) {
   const [state, action, pending] = useActionState(decide, none);
   return (
-    <form action={action} data-form="decide" className="space-y-2 rounded-md border border-foreground/30 p-3">
+    <form action={action} data-form="decide" className="space-y-3">
       <input type="hidden" name="proposalId" value={proposalId} />
       <input type="hidden" name="reviewedHash" value={hash} />
-      <h2 className="font-semibold">Your decision</h2>
-      <textarea className={box} name="note" rows={3} placeholder="Comment (required when returning)" />
+      <h2 className="label">Your decision</h2>
+      <textarea className={area} name="note" rows={3} placeholder="Comment (required when returning)" />
       <Problem text={state.error} />
-      <div className="flex gap-2">
+      <div className="flex flex-col gap-2">
         <button disabled={pending} name="decision" value="approved" className={primary}>Approve</button>
         <button disabled={pending} name="decision" value="returned" className={secondary}>Return for changes</button>
       </div>

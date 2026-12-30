@@ -28,8 +28,13 @@ export async function generateDraft(input: {
   docType: DocumentType;
   facts: Record<string, string | null>;
   materials: Material[];
+  /** Rewrite one section only, in the light of the rest of the document. */
+  revise?: { key: string; instruction: string; document: { title: string; body: string }[] };
 }) {
-  const { sections } = documentTypes[input.docType];
+  const all = documentTypes[input.docType].sections;
+  const { revise } = input;
+  const sections = revise ? all.filter((s) => s.key === revise.key) : all;
+  if (!sections.length) throw new Error("That section is not part of this document");
   const keys = sections.map((s) => s.key) as [string, ...string[]];
   const schema = z.object({
     sections: z.array(
@@ -42,6 +47,16 @@ export async function generateDraft(input: {
     `Write a ${documentTypes[input.docType].label.toLowerCase()} with these sections, in order:`,
     ...sections.map((s) => `- ${s.key} (${s.title}): ${s.guidance}`),
     "",
+    ...(revise
+      ? [
+          "This is a rewrite of that section only. The current document, for consistency and to avoid repetition:",
+          JSON.stringify(revise.document),
+          revise.instruction
+            ? `The salesperson asks for this change. Follow it where the rules allow: ${JSON.stringify(revise.instruction)}`
+            : "Write a clearer, better version of this section.",
+          "",
+        ]
+      : []),
     "Client inputs:",
     JSON.stringify(input.facts, null, 2),
     "",
@@ -84,7 +99,7 @@ export async function generateDraft(input: {
       return {
         key: section.key,
         title: section.title,
-        position: index + 1,
+        position: all.findIndex((s) => s.key === section.key) + 1 || index + 1,
         body: written.body.trim(),
         material_ids: input.materials
           .filter((m) => written.used_material_names.includes(m.name))

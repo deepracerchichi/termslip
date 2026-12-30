@@ -13,7 +13,7 @@ const sam = await signIn("SALESPERSON");
 const boss = await signIn("DIRECTOR");
 
 const fields = {
-  doc_type: "quote", client_name: "Kemi Ade", client_email: env.SEED_SALESPERSON_EMAIL,
+  anyway: "yes", doc_type: "quote", client_name: "Kemi Ade", client_email: env.SEED_SALESPERSON_EMAIL,
   company_name: "Lumen Studio (fictional)", salesperson_name: "Demo Salesperson", date_of_call: day(0),
   valid_until: day(30), client_needs_summary: "They need a booking page.",
   project_scope: "A one-page booking form with email confirmation.", goals_and_objectives: "Fewer phone bookings.",
@@ -31,6 +31,11 @@ let p = await row();
 check(p.sections.length === 2, "quote is generated");
 await post("submit", {}, sam);
 check((await row()).status === "pending_approval", "owner submits");
+
+const locked = (await row()).sections[0];
+await submit(`${path}/edit`, "intake", { ...fields, company_name: "Changed" }, sam).catch(() => {});
+const still = (await admin.from("proposals").select("company_name").eq("id", id).single()).data;
+check(still.company_name === fields.company_name && !(await (await get(path, sam)).text()).includes(`data-form="section-${locked.id}"`), "nothing can be edited while it waits");
 
 await post("decide", { decision: "approved" }, sam, boss);
 check((await row()).status === "pending_approval", "salesperson replaying the director's approve form is refused");
@@ -62,4 +67,6 @@ check((await row()).status === "draft", "editing after approval cancels it");
 const notices = (await admin.from("events").select("action, detail").eq("proposal_id", id).like("action", "notification_%")).data;
 const broken = notices.filter((n) => n.action === "notification_failed");
 check(notices.length === 4 && !broken.length, `four notification emails sent${broken.length ? ` (${broken[0].detail.error})` : ""}`);
+// Leave nothing behind in the real lists.
+await admin.from("proposals").delete().eq("id", id);
 process.exitCode = failed ? 1 : 0;

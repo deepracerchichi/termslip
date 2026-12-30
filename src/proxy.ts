@@ -2,6 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { cookieOptions, supabaseKey, supabaseUrl } from "@/lib/supabase/config";
 
+const PUBLIC = ["/login", "/forgot", "/reset"];
+
 // Keeps the session fresh and turns visitors away early. This is a convenience,
 // not the security check: that is requireUser() beside the data.
 export async function proxy(request: NextRequest) {
@@ -20,12 +22,14 @@ export async function proxy(request: NextRequest) {
   });
 
   const { data } = await supabase.auth.getClaims();
-  if (!data?.claims && request.nextUrl.pathname !== "/login") {
+  const { pathname } = request.nextUrl;
+  // Clients have no account: /p/ links are checked by their token instead.
+  if (!data?.claims && !PUBLIC.includes(pathname) && !pathname.startsWith("/p/")) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
   return response;
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg).*)"],
 };

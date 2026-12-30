@@ -23,6 +23,7 @@ export async function signIn(_previous: SignInState, form: FormData): Promise<Si
   if (error) {
     if (error.status === 429) return { error: "Too many attempts. Wait a minute and try again.", email };
     if (error.code === "invalid_credentials") return failed;
+    if (error.code === "user_banned") return { error: "This account can no longer sign in. Ask your Sales Director.", email };
     console.error("sign-in failed", { code: error.code, status: error.status });
     return { error: "Sign-in is not working right now. Please try again.", email };
   }
