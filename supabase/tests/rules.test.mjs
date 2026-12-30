@@ -120,12 +120,13 @@ test("sending: no shortcut, no double send, failure is not 'sent', retry works",
   assert.equal(await status(), "sent");
 });
 
-test("editing a sent proposal starts revision 2 and leaves the sent copy frozen", async () => {
-  await db.query("update sections set body = 'Revised'");
-  const proposal = await one("select status, revision from proposals");
-  assert.deepEqual([proposal.status, proposal.revision], ["draft", 2]);
-  const sent = await one("select snapshot from deliveries where status = 'sent'");
-  assert.equal(sent.snapshot.sections[0].body, "Hello!");
+test("a sent document cannot be changed; a withdrawn link can be replaced", async () => {
+  await assert.rejects(db.query("update sections set body = 'Revised'"), /sent document cannot be changed/);
+  await assert.rejects(db.query("update proposals set company_name = 'Other'"), /sent document cannot be changed/);
+  await assert.rejects(begin("t5"), /duplicate key/);
+  await db.query("update deliveries set revoked_at = now() where status = 'sent'");
+  await finish(await begin("t6"), "sent");
+  assert.equal(await status(), "sent");
 });
 
 test("the event log cannot be erased", async () => {
@@ -221,6 +222,27 @@ test("a draft written without AI is marked human and cannot be submitted unfinis
   );
   assert.equal(version.source, "human");
   await assert.rejects(db.query("select submit_proposal($1, $2)", [id, SAM]), /TO COMPLETE/);
+});
+
+test("nothing changes while a document waits for approval", async () => {
+  await db.exec("reset role; set role service_role");
+  const id = "dddddddd-dddd-dddd-dddd-dddddddddddd";
+  await db.exec(`
+    insert into proposals (id, owner_id, client_name, client_email, company_name,
+      salesperson_name, date_of_call, client_needs_summary, project_scope, valid_until)
+    values ('${id}', '${SAM}', 'Di', 'di@example.com', 'Dune', 'Sam', current_date, 'N', 'S', current_date + 30);
+    insert into sections (proposal_id, key, title, position, body) values ('${id}', 'a', 'A', 1, 'Text');
+    insert into flags (proposal_id, kind, message) values ('${id}', 'missing', 'Gap');`);
+  await db.query("select submit_proposal($1, $2)", [id, SAM]);
+  const section = await one("select id, lock_version from sections where proposal_id = $1", [id]);
+  const flag = await one("select id from flags where proposal_id = $1", [id]);
+
+  await assert.rejects(db.query("select save_section($1, $2, 'New', $3)", [section.id, SAM, section.lock_version]), /locked/);
+  await assert.rejects(db.query("update proposals set company_name = 'Other' where id = $1", [id]), /locked/);
+  await assert.rejects(db.query("delete from sections where proposal_id = $1", [id]), /locked/);
+  await assert.rejects(db.query("select close_flag($1, $2, 'done')", [flag.id, SAM]), /locked/);
+  await db.query("select close_flag($1, $2, 'fine')", [flag.id, BOSS]);
+  assert.equal((await one("select status from proposals where id = $1", [id])).status, "pending_approval");
 });
 
 const Q = "cccccccc-9999-4999-8999-cccccccccccc";

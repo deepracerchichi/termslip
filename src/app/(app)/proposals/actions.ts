@@ -8,6 +8,7 @@ import { logEvent } from "@/lib/events";
 import { generateDraft, PROMPT_VERSION } from "@/lib/generation";
 import { byField, intake, missingFlags } from "@/lib/intake";
 import { manualDraft } from "@/lib/manual-draft";
+import { isLocked } from "@/lib/status";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const MATERIAL_LIMIT = 50_000;
@@ -161,6 +162,8 @@ export async function regenerateSection(
   const p = found.data;
   const section = p?.sections.find((s: { id: string }) => s.id === sectionId);
   if (!p || !section) return { error: "This is not your proposal." };
+  // Checked before the paid call. The database would refuse the save anyway.
+  if (isLocked(p.status)) return { error: "This document is locked." };
 
   try {
     const draft = await generateDraft({

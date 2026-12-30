@@ -9,6 +9,7 @@ import { today } from "@/lib/intake";
 import { newToken } from "@/lib/links";
 import { renderPdf } from "@/lib/pdf";
 import type { Snapshot } from "@/lib/snapshot";
+import { reference } from "@/lib/status";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { ActionState } from "./actions";
 
@@ -60,8 +61,8 @@ export async function send(_state: ActionState, form: FormData): Promise<ActionS
     await sendMail({
       to: row.data.recipient,
       replyTo: user.email,
-      // The reference keeps each send in its own thread, so mail apps do not fold it away.
-      subject: `${label} for ${doc.company_name} (ref ${delivery.slice(0, 6).toUpperCase()})`,
+      // The same reference the team sees, so a client's question can be traced.
+      subject: `${label} for ${doc.company_name} (ref ${reference(proposalId)})`,
       action: { label: `View your ${label.toLowerCase()}`, url: `${process.env.APP_URL}/p/${token}` },
       facts: [["Document", label], ["Prepared for", doc.company_name], ["Prepared by", doc.salesperson_name], ["Link open for", `${LINK_DAYS} days`]],
       text: [

@@ -6,7 +6,7 @@ import { ProposalList } from "@/components/proposal-list";
 import { requireUser } from "@/lib/auth";
 import { documentTypes, type DocumentType } from "@/lib/documents";
 import { formatMoney } from "@/lib/money";
-import { shortDate, statusLabels } from "@/lib/status";
+import { reference, shortDate, statusLabels } from "@/lib/status";
 import { createClient } from "@/lib/supabase/server";
 
 const PER_PAGE = 8;
@@ -157,6 +157,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
           empty={filtered || group ? "Nothing matches these filters." : director ? "No proposals yet." : "No proposals yet. Use New proposal to start one."}
           rows={found.data.map((p) => ({
             id: p.id,
+            ref: reference(p.id),
             company: p.company_name,
             client: p.client_name,
             type: documentTypes[p.doc_type as DocumentType].label,

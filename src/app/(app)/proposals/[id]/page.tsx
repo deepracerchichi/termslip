@@ -5,7 +5,7 @@ import { Hero, Page } from "@/components/hero";
 import { requireUser } from "@/lib/auth";
 import { documentTypes, type DocumentType } from "@/lib/documents";
 import { formatMoney } from "@/lib/money";
-import { shortDate, statusLabels } from "@/lib/status";
+import { isLocked, reference, shortDate, statusLabels } from "@/lib/status";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { DeliveryPanel } from "./delivery-panel";
@@ -56,9 +56,11 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
   const isReviewer = user.role === "director" && user.id !== p.owner_id && !archived;
   const openFlags = p.flags.filter((f: Flag) => f.status === "open");
   const latest = reviews.data.at(-1);
-  const inFlight = deliveries.data.some((d) => d.content_hash === version.data && d.status !== "failed");
+  const inFlight = deliveries.data.some((d) => d.content_hash === version.data && d.status !== "failed" && !d.revoked_at);
+  const locked = isLocked(p.status);
+  const canEdit = isOwner && !locked;
   const canDelete = isOwner && p.status === "draft" && !deliveries.data.length && !events.some((e) => e.action === "submitted");
-  const canSend = p.status === "approved" && (isOwner || isReviewer) && !inFlight;
+  const canSend = (p.status === "approved" || p.status === "sent") && (isOwner || isReviewer) && !inFlight;
   const cost = events.reduce((sum, e) => sum + Number(e.detail?.cost_usd ?? 0), 0);
 
   const hasDraft = p.sections.length > 0;
@@ -72,9 +74,9 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
     : !hasDraft
     ? isOwner ? "Create the draft to get started." : "No draft has been written yet."
     : canDecide ? "Read it through, then approve it or send it back."
-    : p.status === "pending_approval" ? "Waiting for the Sales Director."
+    : p.status === "pending_approval" ? "Waiting for the Sales Director. It is locked until they decide."
     : p.status === "approved" ? canSend ? "Approved and ready to send." : "Approved."
-    : p.status === "sent" ? "Sent to the client."
+    : p.status === "sent" ? canSend ? "The link was revoked. You can send a new one." : "Sent to the client."
     : !isOwner ? "Still being written."
     : p.sections.some((s: { body: string }) => s.body.includes("[TO COMPLETE")) ? "Fill in the parts marked TO COMPLETE."
     : open ? `Close ${open} open ${open === 1 ? "item" : "items"}, then submit it.`
@@ -89,7 +91,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
       <Hero wide>
         <p className="label !text-brand">{documentTypes[p.doc_type as DocumentType].label}</p>
         <h1 className="mt-1 break-words font-display text-4xl font-medium leading-none tracking-[-0.03em] md:text-5xl"><Words text={p.company_name} /></h1>
-        <p className="mt-1 break-words text-sm text-foreground/60">{p.client_name} · {p.client_email}</p>
+        <p className="mt-1 break-words text-sm text-foreground/60">{p.client_name} · {p.client_email} · Ref {reference(p.id)}</p>
         <ol aria-label={`Status: ${statusLabels[p.status] ?? p.status}`} className="mt-6 flex gap-2 text-left">
           {stages.map((name, i) => (
             <li key={name} className="flex-1" aria-current={i === stage ? "step" : undefined}>
@@ -107,12 +109,13 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
               <div>
                 <h2 className="label">Next step</h2>
                 <p className="mt-1 font-display text-xl leading-snug">{nextStep}</p>
+                {canEdit && p.status === "approved" && <p className="mt-2 text-sm text-foreground/60">Any edit cancels the approval.</p>}
               </div>
               {canSubmit && <SubmitButton proposalId={p.id} />}
               {canDecide && <DecisionForm proposalId={p.id} hash={version.data} />}
               <DeliveryPanel proposalId={p.id} recipient={p.client_email} canSend={canSend} deliveries={deliveries.data} />
               <div className="flex flex-wrap gap-2">
-                {isOwner && <Link className="btn-secondary !px-3 !py-2 !text-xs" href={`/proposals/${p.id}/edit`}>Edit details</Link>}
+                {canEdit && <Link className="btn-secondary !px-3 !py-2 !text-xs" href={`/proposals/${p.id}/edit`}>Edit details</Link>}
                 {hasDraft && <a className="btn-secondary !px-3 !py-2 !text-xs" href={`/proposals/${p.id}/pdf`} target="_blank">Preview PDF</a>}
               </div>
               {mayTidy && <ProposalTidy proposalId={p.id} company={p.company_name} archived={archived} canDelete={canDelete} />}
@@ -126,7 +129,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
                     <li key={f.id}>
                       <p className={f.status === "open" ? "" : "text-foreground/45 line-through"}>{f.message}</p>
                       {f.status === "open" ? (
-                        (isOwner || isReviewer) && <FlagForm proposalId={p.id} flagId={f.id} isOwner={isOwner} />
+                        (canEdit || (isReviewer && p.status !== "sent")) && <FlagForm proposalId={p.id} flagId={f.id} isOwner={isOwner} />
                       ) : (
                         <p className="mt-1 text-foreground/55">{f.status === "resolved" ? "Resolved" : "Accepted"}: {f.resolution_note}</p>
                       )}
@@ -176,7 +179,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
                       {s.material_ids.length > 0 && (
                         <p className="text-xs text-foreground/45">From supporting material: {s.material_ids.map((m: string) => materialName.get(m)).join(", ")}</p>
                       )}
-                      {isOwner && (
+                      {canEdit && (
                         <div className="flex flex-wrap items-start gap-x-6 gap-y-2 has-[details[open]]:flex-col has-[details[open]]:items-stretch">
                           <SectionEditor proposalId={p.id} id={s.id} body={s.body} version={s.lock_version} />
                           <RegenerateForm proposalId={p.id} id={s.id} version={s.lock_version} />

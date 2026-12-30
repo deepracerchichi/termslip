@@ -53,4 +53,6 @@ const approach = p.sections.find((s) => s.key === "approach");
 await text(page, `section-${approach.id}`, { body: "We build in two stages.", version: approach.lock_version }, sam);
 await text(page, "submit", {}, sam);
 check((await read()).status === "pending_approval", "once finished it goes to approval");
+// Leave nothing behind in the real lists.
+await admin.from("proposals").delete().eq("id", id);
 process.exitCode = failed ? 1 : 0;

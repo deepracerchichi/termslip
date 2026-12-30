@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export type Row = { id: string; company: string; client: string; type: string; status: string; label: string; amount: string; updated: string; owner: string };
+export type Row = { ref: string; id: string; company: string; client: string; type: string; status: string; label: string; amount: string; updated: string; owner: string };
 
 const tones: Record<string, string> = {
   draft: "bg-foreground/25",
@@ -33,7 +33,7 @@ export function ProposalList({ rows, empty, sort }: { rows: Row[]; empty: string
         {rows.map((r, i) => (
           <li key={r.id} className="stagger" style={{ animationDelay: `${i * 55}ms` }}>
             <Link href={`/proposals/${r.id}`} className={`group flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-4 text-[15.5px] transition-colors hover:bg-brand/[0.04] ${columns}`}>
-              <span className="basis-full truncate text-[17px] font-medium group-hover:text-brand">{r.company}</span>
+              <span className="basis-full truncate text-[17px] font-medium group-hover:text-brand">{r.company}<span className="block text-[13px] font-normal tabular-nums text-foreground/45">Ref {r.ref}</span></span>
               <span className="truncate text-foreground/65">{r.client}{r.owner && <span className="block truncate text-[13px] text-foreground/45">by {r.owner}</span>}</span>
               <span className="text-foreground/65">{r.type}</span>
               <span className="tabular-nums transition-transform duration-300 ease-glide group-hover:-translate-x-1 lg:text-right">{r.amount}</span>

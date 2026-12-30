@@ -1,7 +1,8 @@
 import { Words } from "@/components/words";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Hero, Page } from "@/components/hero";
 import { requireUser } from "@/lib/auth";
+import { isLocked } from "@/lib/status";
 import { createClient } from "@/lib/supabase/server";
 import { IntakeForm } from "../../new/form";
 import { updateDetails } from "../actions";
@@ -12,6 +13,7 @@ export default async function EditDetails({ params }: PageProps<"/proposals/[id]
   const supabase = await createClient();
   const { data: p } = await supabase.from("proposals").select("*").eq("id", id).maybeSingle();
   if (!p || p.owner_id !== user.id) notFound();
+  if (isLocked(p.status) || p.archived_at) redirect(`/proposals/${id}`);
 
   const defaults = Object.fromEntries(Object.entries(p).map(([key, value]) => [key, value === null ? "" : String(value)]));
 

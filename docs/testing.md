@@ -2,6 +2,7 @@
 
 Run `npm run dev` and open the address it prints. Use two windows: a normal one for the
 salesperson and a private one for the director. Use fictional companies only.
+Check the **Ref** under the company name: both accounts must be looking at the same one.
 For the client email, use your own address with `+client`.
 
 Take a screenshot at each **Capture** line, and write what actually happened in the evidence
@@ -51,11 +52,12 @@ says which material was used.
 1. Before approval, look for a Send button. There should be none.
 2. Salesperson: close any open items, then **Submit for approval**.
 3. Director: open it, **Return for changes** with a comment. Salesperson edits and submits again.
-4. Director: **Approve**.
-5. Salesperson: edit any section.
+4. While it waits, open it as salesperson: there are no edit buttons.
+5. Director: **Approve**.
+6. Salesperson: edit any section.
 
-**Expect:** no sending before approval; the salesperson has no Approve button; editing after
-approval puts it back to Draft.
+**Expect:** no sending before approval; the salesperson has no Approve button; nothing can be
+edited while it waits; editing after approval puts it back to Draft.
 **Capture:** the waiting state, the director's buttons, and the status after the edit.
 **Extra proof:** `npm run check:approval` and `npm run test:db`.
 
@@ -65,6 +67,7 @@ approval puts it back to Draft.
 2. Open the email, then the link in it, in a private window.
 3. Back in the app, open **History**.
 4. Press **Revoke client link**, then reload the client page.
+5. Check there is no **Edit this section** on the sent proposal. You can **Send** again for a new link.
 
 **Expect:** one email with a PDF; the client page needs no login; History lists each step with a
 time; the revoked link stops working.
@@ -81,7 +84,7 @@ Do each one, then **undo the change** and restart `npm run dev`.
 | Claude is down | In `.env` set `ANTHROPIC_MODEL=not-a-model`, restart, create a draft | A red "Generation failed" message with the reason. **Write it myself** still works. |
 | Email | In `.env` set `GMAIL_APP_PASSWORD=wrong`, restart, send an approved proposal | "Failed while sending the email"; it is not shown as Sent; sending again works after you restore it. |
 | PDF | Rename `src/assets/fonts/InterTight-Regular.ttf`, restart, **Preview PDF** | "The PDF could not be created" with the reason, and an entry in History. |
-| Approval | Director opens a waiting proposal. Salesperson edits it. Director presses **Approve** without reloading | Approval is refused because the document changed. |
+| Stale screen | Salesperson opens a draft in two tabs. In tab 1, submit it. In tab 2, edit a section and save | The save is refused: it is locked while it waits. |
 | Logging | `npm run test:db` | The test "if the log cannot be written, the step is not recorded as done" passes. |
 
 Copy your `.env` value somewhere safe before changing it. **Capture:** each error message.

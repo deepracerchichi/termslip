@@ -93,6 +93,10 @@ export async function updateDetails(previous: FormState, form: FormData): Promis
   // The document type decides the sections, so it cannot change after creation.
   const { doc_type, ...fields } = parsed.data;
   const admin = createAdminClient();
+  // Kept so we can tell whether the written text still uses the old wording.
+  const before = await admin.from("proposals")
+    .select("company_name, client_name, proposed_timeline, sections(body)")
+    .eq("id", proposalId).eq("owner_id", user.id).maybeSingle();
   const updated = await admin
     .from("proposals")
     .update({ ...fields, terms: documentTypes[doc_type].terms })
@@ -101,6 +105,8 @@ export async function updateDetails(previous: FormState, form: FormData): Promis
     .eq("doc_type", doc_type)
     .select("id, sections(id)")
     .maybeSingle();
+  // The database says why when the document is locked.
+  if (updated.error?.code === "P0001") return fail([updated.error.message]);
   if (updated.error || !updated.data) return fail(["The changes could not be saved."]);
 
   // Re-run the code checks, so a flag disappears once its field is filled in.
@@ -114,7 +120,18 @@ export async function updateDetails(previous: FormState, form: FormData): Promis
     await admin.from("flags").delete().eq("proposal_id", proposalId).eq("status", "open").in("message", automatic);
     const closed = await admin.from("flags").select("message").eq("proposal_id", proposalId).neq("status", "open");
     const known = new Set(closed.data?.map((f) => f.message));
-    const missing = missingFlags(fields).filter((f) => !known.has(f.message));
+    // Changing a detail does not rewrite the text, so point out where the old value remains.
+    const text = (before.data?.sections ?? []).map((s) => s.body).join("\n");
+    const stale = (["company_name", "client_name", "proposed_timeline"] as const).flatMap((key) => {
+      const old = before.data?.[key];
+      const now = fields[key];
+      if (!old || old === now) return [];
+      // "Acme" to "Acme Ltd": ignore the new wording, which contains the old.
+      const rest = now?.includes(old) ? text.replaceAll(now, "") : text;
+      if (!rest.includes(old)) return [];
+      return [{ section_key: null, kind: "unsupported" as const, message: `The written sections still say "${old}". Update them to match the details.` }];
+    });
+    const missing = [...missingFlags(fields), ...stale].filter((f) => !known.has(f.message));
     if (missing.length) {
       const added = await admin.from("flags").insert(missing.map((f) => ({ ...f, proposal_id: proposalId })));
       if (added.error) return fail(["Saved, but the missing-information checks failed. Save again."]);

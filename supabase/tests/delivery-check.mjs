@@ -80,5 +80,7 @@ if (process.argv[2] === "broken") {
   await post(path, `revoke-${sent.id}`, {}, sam);
   check((await (await get(`/p/${token}`)).text()).includes("withdrawn"), "a revoked link stops working");
   check((await fetch(`${base}/p/${token}/pdf`)).status === 404, "and so does its PDF");
+  // Leave nothing behind in the real lists.
+  await admin.from("proposals").delete().eq("id", id);
 }
 process.exitCode = failed ? 1 : 0;
