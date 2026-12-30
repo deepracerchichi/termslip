@@ -30,8 +30,17 @@ try {
 
   await submit("/team", `access-${id}`, {}, director);
   check((await person()).data.active === false, "a director can remove access");
-  check((await get("/", theirs)).status !== 200, "their open session stops working");
-  check(!jar(await signIn()).includes("auth-token"), "they cannot sign in again");
+  const turnedAway = await get("/", theirs);
+  check(turnedAway.status !== 200, "their open session stops working");
+  check(turnedAway.headers.get("location")?.includes("/login?removed=1"), "and they are told why");
+  check((await (await get("/login?removed=1")).text()).includes("access to TermSlip has been removed"), "the sign-in page says access was removed");
+  const retry = await signIn();
+  check(!jar(retry).includes("auth-token"), "they cannot sign in again");
+  check((await retry.text()).includes("can no longer sign in"), "the refusal is in plain words");
+
+  // Client links: no account needed, so these are open to anyone.
+  check((await (await get("/p/not-a-real-link")).text()).includes("This link is not valid"), "a bad client link explains itself");
+  check((await get("/p/not-a-real-link/pdf")).headers.get("location")?.endsWith("/p/not-a-real-link"), "its PDF address goes to the same explanation");
 } finally {
   if (id) await admin.auth.admin.deleteUser(id);
 }

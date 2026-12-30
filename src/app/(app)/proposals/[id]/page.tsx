@@ -2,6 +2,7 @@ import { Words } from "@/components/words";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Hero, Page } from "@/components/hero";
+import { explainFailure } from "@/lib/errors";
 import { requireUser } from "@/lib/auth";
 import { documentTypes, type DocumentType } from "@/lib/documents";
 import { formatMoney } from "@/lib/money";
@@ -144,7 +145,10 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
               <ul className="mt-3 space-y-2">
                 {events.map((e, i) => (
                   <li key={i} className={e.ok ? "" : "text-red-700"}>
-                    <span className="block">{e.action.replaceAll("_", " ")}{e.detail?.error ? `: ${e.detail.error}` : ""}</span>
+                    <span className="block">{e.action.replaceAll("_", " ")}{e.detail?.error ? `: ${explainFailure(e.action, String(e.detail.error))}` : ""}</span>
+                    {!e.ok && e.detail?.error && (
+                      <span className="block break-words text-xs text-foreground/55">Technical detail: {e.detail.technical ?? e.detail.error}</span>
+                    )}
                     <span className="text-xs text-foreground/45">{when(e.created_at)}</span>
                   </li>
                 ))}
@@ -156,7 +160,8 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
           <div className="min-w-0 space-y-4">
             {failure && (
               <p role="alert" className="rounded-xl border border-red-700 bg-surface p-4 text-sm text-red-700">
-                Last attempt failed on {when(failure.created_at)}: {failure.detail?.error}
+                Last attempt failed on {when(failure.created_at)}.{" "}
+                {explainFailure(failure.action, String(failure.detail?.error ?? ""))}
               </p>
             )}
             {latest?.decision === "returned" && editable && (

@@ -12,7 +12,7 @@ const cookie = jar(
 );
 
 const common = {
-  doc_type: "proposal",
+  anyway: "yes", doc_type: "proposal",
   client_email: env.SEED_SALESPERSON_EMAIL,
   salesperson_name: "Demo Salesperson",
   date_of_call: day(0),

@@ -14,6 +14,13 @@ export async function choosePassword(_state: { error: string }, form: FormData) 
   if (verified.error) return { error: "This link has expired or was already used. Ask for a new one." };
   const changed = await supabase.auth.updateUser({ password });
   await supabase.auth.signOut();
-  if (changed.error) return { error: `${changed.error.message}. Ask for a new link to try again.` };
+  if (changed.error) {
+    console.error("password change failed", changed.error.code, changed.error.message);
+    const reason = changed.error.code === "same_password" ? "That is your current password."
+      : changed.error.code === "weak_password" ? "That password is too easy to guess."
+      : "Your password was not changed.";
+    // The link is used up by now, so a new one is needed.
+    return { error: `${reason} Ask for a new link and try again.` };
+  }
   redirect("/login?reset=1");
 }

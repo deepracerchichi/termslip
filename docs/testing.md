@@ -81,8 +81,8 @@ Do each one, then **undo the change** and restart `npm run dev`.
 
 | Failure | How to cause it | Expect |
 | --- | --- | --- |
-| Claude is down | In `.env` set `ANTHROPIC_MODEL=not-a-model`, restart, create a draft | A red "Generation failed" message with the reason. **Write it myself** still works. |
-| Email | In `.env` set `GMAIL_APP_PASSWORD=wrong`, restart, send an approved proposal | "Failed while sending the email"; it is not shown as Sent; sending again works after you restore it. |
+| Claude is down | In `.env` set `ANTHROPIC_MODEL=not-a-model`, restart, create a draft | A plain message saying the Claude model is not available. History shows the technical detail. **Write it myself** still works. |
+| Email | In `.env` set `GMAIL_APP_PASSWORD=wrong`, restart, send an approved proposal | "The email was not sent because the mail account refused our sign-in"; it is not shown as Sent; sending again works after you restore it. |
 | PDF | Rename `src/assets/fonts/InterTight-Regular.ttf`, restart, **Preview PDF** | "The PDF could not be created" with the reason, and an entry in History. |
 | Stale screen | Salesperson opens a draft in two tabs. In tab 1, submit it. In tab 2, edit a section and save | The save is refused: it is locked while it waits. |
 | Logging | `npm run test:db` | The test "if the log cannot be written, the step is not recorded as done" passes. |

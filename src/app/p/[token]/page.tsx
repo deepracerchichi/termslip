@@ -8,9 +8,9 @@ import { longDate } from "@/lib/snapshot";
 export const metadata: Metadata = { title: "Koya Talent", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 const problems = {
-  missing: "This link is not valid.",
-  revoked: "This link has been withdrawn.",
-  expired: "This link has expired.",
+  missing: ["This link is not valid", "Check that you opened the whole link from our email. If it still does not work, please contact your Koya Talent representative."],
+  revoked: ["This link has been withdrawn", "Koya Talent has closed it, so the document can no longer be viewed here. Check your inbox for a newer copy, or contact your Koya Talent representative."],
+  expired: ["This link has expired", "Links stay open for 30 days. Please ask your Koya Talent representative to send you a new one."],
 };
 
 const Brand = () => (
@@ -40,7 +40,10 @@ export default async function ClientPage({ params }: PageProps<"/p/[token]">) {
       <main className="always-light grid min-h-screen flex-1 place-items-center p-6">
         <div className="max-w-md overflow-hidden rounded-2xl bg-surface text-center shadow-xl">
           <div className="bg-[#1b1512] px-8 py-5 text-white"><Brand /></div>
-          <p className="px-8 py-10">{problems[link.state]} Please contact your Koya Talent representative.</p>
+          <div className="px-8 py-10">
+            <h1 className="font-display text-2xl font-medium">{problems[link.state][0]}</h1>
+            <p className="mt-3">{problems[link.state][1]}</p>
+          </div>
         </div>
       </main>
     );

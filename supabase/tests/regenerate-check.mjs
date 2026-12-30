@@ -7,7 +7,7 @@ const login = async (prefix) => jar(await submit("/login", "signin", { email: en
 const sales = await login("SEED_SALESPERSON");
 
 const created = await submit("/proposals/new", "intake", {
-  doc_type: "quote", client_name: "Test Client", client_email: env.SEED_SALESPERSON_EMAIL,
+  anyway: "yes", doc_type: "quote", client_name: "Test Client", client_email: env.SEED_SALESPERSON_EMAIL,
   company_name: "Rewrite Check (fictional)", salesperson_name: "Demo Salesperson",
   date_of_call: new Date().toISOString().slice(0, 10), valid_until: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10),
   client_needs_summary: "They need online booking.", project_scope: "A one-page booking form.",

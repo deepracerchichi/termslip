@@ -4,6 +4,7 @@ import { DateInput } from "@/components/date-input";
 import { useActionState, useEffect, useRef, useState, useSyncExternalStore, startTransition } from "react";
 import { intake } from "@/lib/intake";
 import { formatMoney } from "@/lib/money";
+import { reference, statusLabels } from "@/lib/status";
 import { createProposal, type FormState } from "../actions";
 
 type Props = {
@@ -85,6 +86,12 @@ export function IntakeForm({ defaults, save }: Props) {
   useEffect(() => {
     if (!moved.current && !state.attempt) return;
     const open = form.current?.querySelector<HTMLElement>("[data-step]:not([hidden])");
+    // A message about the whole form sits under the last step, so bring it into view.
+    const notice = form.current?.querySelector<HTMLElement>("[data-notice]");
+    if (notice && !open?.querySelector("[aria-invalid=true]")) {
+      notice.scrollIntoView({ block: "center", behavior: "smooth" });
+      return;
+    }
     const target = open?.querySelector<HTMLElement>("[aria-invalid=true]") ?? open?.querySelector<HTMLElement>("input:not([type=radio]), textarea");
     target?.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -178,7 +185,11 @@ export function IntakeForm({ defaults, save }: Props) {
         event.preventDefault();
         // Never save half a proposal.
         if (!save && step < last) return next();
-        const data = new FormData(event.currentTarget);
+        // The button pressed is included, so "Create anyway" is heard.
+        const data = new FormData(event.currentTarget, (event.nativeEvent as SubmitEvent).submitter);
+        // Caught here because the server rejects a very large request before our code runs.
+        const file = data.get("file");
+        if (file instanceof File && file.size > 200_000) return setLocal({ file: "That file is too large. Upload one under 200 KB." });
         sessionStorage.removeItem(DRAFT);
         setLocal({});
         startTransition(() => action(data));
@@ -301,8 +312,24 @@ export function IntakeForm({ defaults, save }: Props) {
           </>
         ))}
 
+        {state.duplicate && (
+          <div role="alert" data-notice className="space-y-3 rounded-xl border border-amber-400 bg-amber-50 p-4 text-sm">
+            <p>
+              You already have one of these for {v.company_name}: <strong>{statusLabels[state.duplicate.status] ?? state.duplicate.status}</strong>, Ref{" "}
+              {reference(state.duplicate.id)}.
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              {/* A new tab, so what has been typed here is not lost. */}
+              <a className="btn-secondary !px-3 !py-2 !text-xs" href={`/proposals/${state.duplicate.id}`} target="_blank">Open it</a>
+              <button name="anyway" value="yes" disabled={pending} className="btn-secondary !px-3 !py-2 !text-xs">
+                {pending ? "Creating…" : "Create anyway"}
+              </button>
+            </div>
+          </div>
+        )}
+
         {state.errors.length > 0 && (
-          <div role="alert" className="rounded-xl border border-red-700 bg-surface p-4 text-sm text-red-700">
+          <div role="alert" data-notice className="rounded-xl border border-red-700 bg-surface p-4 text-sm text-red-700">
             <p className="font-semibold">Please fix {state.errors.length === 1 ? "this" : "these"}:</p>
             <ul className="list-disc pl-5">{state.errors.map((error) => <li key={error}>{error}</li>)}</ul>
           </div>

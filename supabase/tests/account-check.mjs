@@ -35,7 +35,7 @@ check(sam !== "", "demo password restored");
 
 const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 const created = await submit("/proposals/new", "intake", {
-  doc_type: "proposal", client_name: "Ife Cole", client_email: email, company_name: "Palm Works (fictional)",
+  anyway: "yes", doc_type: "proposal", client_name: "Ife Cole", client_email: email, company_name: "Palm Works (fictional)",
   salesperson_name: "Demo Salesperson", date_of_call: day(0), valid_until: day(30),
   client_needs_summary: "Stock counts are done on paper.", project_scope: "A stock tracking app.",
   goals_and_objectives: "", recommended_services: "App build; staff training", proposed_timeline: "4 weeks",

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { documentTypes } from "@/lib/documents";
 import { sendMail, sendOutcome } from "@/lib/email";
+import { dbMessage, explainSend } from "@/lib/errors";
 import { logEvent } from "@/lib/events";
 import { today } from "@/lib/intake";
 import { newToken } from "@/lib/links";
@@ -38,8 +39,10 @@ export async function send(_state: ActionState, form: FormData): Promise<ActionS
   });
   if (started.error) {
     const duplicate = started.error.code === "23505";
-    const error = duplicate ? "This version has already been sent, or a send is in progress." : started.error.message;
-    await logEvent({ proposalId, actorId: user.id, action: "delivery_refused", ok: false, detail: { error } });
+    const error = duplicate
+      ? "This version has already been sent, or a send is in progress."
+      : dbMessage(started.error, "The document could not be prepared, so nothing was sent. Please try again.");
+    await logEvent({ proposalId, actorId: user.id, action: "delivery_refused", ok: false, detail: { error, technical: started.error.message } });
     revalidatePath(`/proposals/${proposalId}`);
     return { error };
   }
@@ -92,10 +95,10 @@ export async function send(_state: ActionState, form: FormData): Promise<ActionS
   revalidatePath(`/proposals/${proposalId}`);
   if (recorded) {
     console.error("delivery result not recorded", { delivery, outcome, error: recorded });
-    return { error: `The result (${outcome}) could not be recorded: ${recorded}. Check the client's inbox before doing anything else.` };
+    return { error: `The result of this send (${outcome}) could not be saved. Check the client's inbox before doing anything else.` };
   }
-  if (outcome === "unknown") return { error: `${failure}. The email may have gone. Check before retrying.` };
-  return { error: failure ?? "" };
+  if (outcome === "unknown") return { error: "We could not confirm that the email arrived. Check the client's inbox before sending again." };
+  return { error: failure ? explainSend(failure) : "" };
 }
 
 /** For a send whose result is not known: a person checks the inbox and says what happened. */
@@ -116,7 +119,7 @@ export async function settleDelivery(_state: ActionState, form: FormData): Promi
     failure: arrived ? null : "Checked by a person: the email did not arrive",
   });
   revalidatePath(`/proposals/${proposalId}`);
-  return { error: error?.message ?? "" };
+  return { error: error ? dbMessage(error, "Your answer was not saved. Please try again.") : "" };
 }
 
 export async function revokeLink(_state: ActionState, form: FormData): Promise<ActionState> {
@@ -128,7 +131,7 @@ export async function revokeLink(_state: ActionState, form: FormData): Promise<A
 
   const { error } = await admin.from("deliveries").update({ revoked_at: new Date().toISOString() })
     .eq("id", String(form.get("deliveryId"))).eq("proposal_id", proposalId);
-  if (error) return { error: "The link could not be revoked." };
+  if (error) return { error: "The link was not revoked and still works. Please try again." };
   await logEvent({ proposalId, actorId: user.id, action: "link_revoked" });
   revalidatePath(`/proposals/${proposalId}`);
   return { error: "" };

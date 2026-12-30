@@ -23,7 +23,7 @@ const sends = async (id) =>
 if (process.argv[2] === "broken") {
   const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
   const created = await submit("/proposals/new", "intake", {
-    doc_type: "quote", client_name: "Kemi Ade", client_email: env.SEED_SALESPERSON_EMAIL,
+    anyway: "yes", doc_type: "quote", client_name: "Kemi Ade", client_email: env.SEED_SALESPERSON_EMAIL,
     company_name: "Harbor Clinic (fictional)", salesperson_name: "Demo Salesperson", date_of_call: day(0),
     valid_until: day(30), client_needs_summary: "Patients book by phone and slots get double booked.",
     project_scope: "An online appointment booking page.", goals_and_objectives: "No double bookings.",

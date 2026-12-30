@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { dbMessage, explainAiError } from "@/lib/errors";
 import { requireUser } from "@/lib/auth";
 import { documentTypes, type DocumentType } from "@/lib/documents";
 import { logEvent } from "@/lib/events";
@@ -20,6 +21,8 @@ export type FormState = {
   fields?: Record<string, string>;
   values: Record<string, string>;
   attempt: number;
+  /** A proposal this person already has for the same company and document type. */
+  duplicate?: { id: string; status: string };
 };
 
 export async function createProposal(previous: FormState, form: FormData): Promise<FormState> {
@@ -47,6 +50,17 @@ export async function createProposal(previous: FormState, form: FormData): Promi
   }
 
   const admin = createAdminClient();
+  // A warning, not a rule: one company can fairly have two projects. Only their own
+  // proposals are compared, so nobody learns what a colleague is working on.
+  if (values.anyway !== "yes") {
+    const mine = await admin.from("proposals").select("id, company_name, status")
+      .eq("owner_id", user.id).eq("doc_type", parsed.data.doc_type).is("archived_at", null)
+      .order("updated_at", { ascending: false });
+    if (mine.error) console.error("duplicate check failed", mine.error.message);
+    const same = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+    const existing = mine.data?.find((p) => same(p.company_name) === same(parsed.data.company_name));
+    if (existing) return { ...fail([]), duplicate: { id: existing.id, status: existing.status } };
+  }
   const { data, error } = await admin
     .from("proposals")
     .insert({ ...parsed.data, owner_id: user.id, terms: documentTypes[parsed.data.doc_type].terms })
@@ -133,7 +147,8 @@ export async function generate(_state: { error: string }, form: FormData): Promi
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : String(cause);
     await logEvent({ proposalId, actorId: user.id, action: "generation_failed", ok: false, detail: { error: message } });
-    return { error: `Generation failed: ${message}` };
+    console.error("generation failed", message);
+    return { error: `No draft was written. ${explainAiError(message)}` };
   } finally {
     const released = await admin.from("proposals").update({ generating_since: null }).eq("id", proposalId);
     if (released.error) console.error("release lock failed", released.error.message);
@@ -199,7 +214,8 @@ export async function regenerateSection(
     const message = cause instanceof Error ? cause.message : String(cause);
     await logEvent({ proposalId, actorId: user.id, action: "generation_failed", ok: false, detail: { error: message, section: section.key } });
     revalidatePath(`/proposals/${proposalId}`);
-    return { error: `Rewrite failed, and your text is unchanged: ${message}` };
+    console.error("rewrite failed", message);
+    return { error: `Your text is unchanged. ${explainAiError(message)}` };
   }
   revalidatePath(`/proposals/${proposalId}`);
   return { error: "", previous: section.body };
@@ -223,5 +239,5 @@ export async function writeWithoutAi(_state: { error: string }, form: FormData):
     usage: {},
   });
   revalidatePath(`/proposals/${proposalId}`);
-  return { error: saved.error?.message ?? "" };
+  return { error: saved.error ? dbMessage(saved.error, "The draft was not created. Please try again.") : "" };
 }

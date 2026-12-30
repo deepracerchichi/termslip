@@ -32,12 +32,15 @@ export async function addPerson(_state: TeamState, form: FormData): Promise<Team
   // No password is chosen here, so the director never knows it.
   const created = await admin.auth.admin.createUser({ email, email_confirm: true });
   if (created.error) {
-    return { error: created.error.code === "email_exists" ? "Someone with that email already has an account." : created.error.message };
+    if (created.error.code === "email_exists") return { error: "Someone with that email already has an account." };
+    console.error("add person failed", created.error.message);
+    return { error: `${full_name} was not added. Please try again.` };
   }
   const profile = await admin.from("profiles").insert({ id: created.data.user.id, email, full_name, role });
   if (profile.error) {
     await admin.auth.admin.deleteUser(created.data.user.id);
-    return { error: `Could not add them: ${profile.error.message}` };
+    console.error("add profile failed", profile.error.message);
+    return { error: `${full_name} was not added. Please try again.` };
   }
   await admin.from("events").insert({ actor_id: director.id, action: "user_added", detail: { user_id: created.data.user.id, role } });
   revalidatePath("/team");
@@ -73,5 +76,6 @@ export async function setAccess(_state: TeamState, form: FormData): Promise<Team
   const ban = await admin.auth.admin.updateUserById(id.data, { ban_duration: active ? "none" : "876000h" });
   await admin.from("events").insert({ actor_id: director.id, action: active ? "user_restored" : "user_removed", ok: !ban.error, detail: { user_id: id.data } });
   revalidatePath("/team");
-  return ban.error ? { error: `Saved, but sign-in could not be updated: ${ban.error.message}` } : { done: active ? "Access restored." : "Access removed." };
+  if (ban.error) console.error("ban update failed", ban.error.message);
+  return ban.error ? { error: "Saved, but their sign-in setting did not update. Try again." } : { done: active ? "Access restored." : "Access removed." };
 }

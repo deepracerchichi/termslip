@@ -2,6 +2,7 @@
 
 import { ConfirmButton } from "@/components/confirm-button";
 import { useActionState } from "react";
+import { explainSend } from "@/lib/errors";
 import type { ActionState } from "./actions";
 import { revokeLink, send, settleDelivery } from "./delivery-actions";
 
@@ -44,7 +45,11 @@ export function DeliveryPanel(props: {
             <strong className={d.status === "sent" ? "" : "text-red-600"}>{d.status}</strong>
             {d.revoked_at && " · link revoked"}
           </p>
-          {d.error && <p className="text-red-600">{d.error}</p>}
+          {d.error && (
+            <p className="text-red-600">
+              {d.status === "unknown" ? "We could not confirm that it arrived." : explainSend(d.error)}
+            </p>
+          )}
           {(d.status === "unknown" || d.status === "sending") && (
             <form action={settleAction} data-form={`settle-${d.id}`} className="flex flex-wrap items-center gap-2">
               {id}
