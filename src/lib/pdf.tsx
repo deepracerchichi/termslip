@@ -12,7 +12,7 @@ Font.register({ family: "Body", src: font("InterTight-Regular.ttf") });
 Font.register({ family: "Display", src: font("Outfit-Medium.ttf") });
 Font.registerHyphenationCallback((word) => [word]);
 
-const ink = "#1b1512", brand = "#b93d0a", muted = "#7a706a", rule = "#e6ded3", paper = "#fbf7ef";
+const ink = "#1b1512", brand = "#1b1512", muted = "#6b7079", rule = "#e3e5e8", paper = "#f8f9fa";
 const margin = 52;
 
 const styles = StyleSheet.create({
@@ -103,7 +103,7 @@ export function renderPdf(s: Snapshot, { issuedOn, draft = false }: { issuedOn: 
         ))}
 
         <View style={styles.investment} wrap={false}>
-          <Text style={[styles.label, { color: "#e8702e" }]}>INVESTMENT</Text>
+          <Text style={[styles.label, { color: "#f7e200" }]}>INVESTMENT</Text>
           <Text style={styles.price}>{price}</Text>
           {s.pricing_notes && <Text style={styles.investmentNote}>{s.pricing_notes}</Text>}
           <Text style={styles.investmentNote}>This price holds until {longDate(s.valid_until)}.</Text>

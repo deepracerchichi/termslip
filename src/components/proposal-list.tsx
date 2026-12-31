@@ -4,8 +4,8 @@ export type Row = { ref: string; id: string; company: string; client: string; ty
 
 const tones: Record<string, string> = {
   draft: "bg-foreground/25",
-  changes_requested: "bg-amber-500",
-  pending_approval: "bg-brand-bright",
+  changes_requested: "bg-red-500",
+  pending_approval: "bg-amber-400",
   approved: "bg-emerald-600",
   sent: "bg-foreground",
 };
