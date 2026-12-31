@@ -76,7 +76,6 @@
 :root.dark .btn-secondary:hover { border-color: var(--foreground); }
 @media (min-width: 768px) {
   :root.dark .rail-tile { background: #221b17; color: #cdbfb2; }
-  :root.dark .rail-tile:hover,
   :root.dark .rail-tile[aria-current="page"] { background: #f7e200; color: #1b1512; }
 }
 
@@ -154,4 +153,11 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Hovering turns the icon yellow; the tile keeps its colour. The thin dark edge keeps
+   yellow visible on a white tile. The selected tab is left as it is. */
+@media (min-width: 768px) {
+  .rail-tile:not([aria-current="page"]):hover svg { color: #f7e200; filter: drop-shadow(0 0 1px #1b1512) drop-shadow(0 0 1px #1b1512); }
+  :root.dark .rail-tile:not([aria-current="page"]):hover svg { filter: none; }
 }

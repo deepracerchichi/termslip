@@ -47,7 +47,7 @@ export function NavRail({ canCreate, director, account }: { canCreate: boolean; 
             key={item.key}
             href={item.href}
             aria-current={current === item.key ? "page" : undefined}
-            className={`${item.key === "archived" ? "max-md:hidden " : ""}rail-tile group relative flex flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-white/60 aria-[current=page]:text-white md:aspect-square md:justify-center md:bg-surface md:p-0 md:text-foreground/75 md:shadow-md md:hover:bg-brand-bright md:hover:text-ink md:hover:shadow-lg md:aria-[current=page]:bg-brand-bright md:aria-[current=page]:text-ink`}
+            className={`${item.key === "archived" ? "max-md:hidden " : ""}rail-tile group relative flex flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-white/60 aria-[current=page]:text-white md:aspect-square md:justify-center md:bg-surface md:p-0 md:text-foreground/75 md:shadow-md md:hover:shadow-lg md:aria-[current=page]:bg-brand-bright md:aria-[current=page]:text-ink`}
           >
             <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5 md:h-6 md:w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d={icons[item.key]} />
