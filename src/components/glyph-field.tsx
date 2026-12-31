@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
 // plus, tick or cross per cell, and the pointer pushes a ripple through them.
 const CELL = 15;
 const SIZE = CELL * 0.62;
-const COLOR = "#a8390d";
+const COLOR = "#b8a900";
 const STEP = 0.022;
 const FRAME_MS = 1000 / 30;
 const REACH = 220;

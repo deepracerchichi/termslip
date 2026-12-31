@@ -2,16 +2,16 @@
 
 :root {
   color-scheme: light;
-  --background: #ece3d3;
+  --background: #e6e8ec;
   --foreground: #1b1512;
   --surface: #ffffff;
-  --line: #c6bbaa;
+  --line: #c9ccd1;
   --muted: #575c68;
-  --accent: #b93d0a;
+  --accent: #1b1512;
 }
 
 /* Colour has three jobs. White: anything you read or type in. The band (ink by day,
-   persimmon at night): header strips. Persimmon: the main action and where you are. */
+   yellow at night): header strips. Yellow: the main action and where you are. */
 :root.dark {
   color-scheme: dark;
   --background: #100c0a;
@@ -19,12 +19,12 @@
   --surface: #ffffff;
   --line: #40352e;
   --muted: #b3a69b;
-  --accent: #e8702e;
+  --accent: #f7e200;
   --color-red-600: #f87171;
   --color-red-700: #fca5a5;
 }
 
-/* Persimmon on ink, on warm paper. */
+/* Yellow on ink, on warm paper. */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -33,7 +33,7 @@
   --color-surface: var(--surface);
   --color-line: var(--line);
   --color-muted: var(--muted);
-  --color-brand-bright: #e8702e;
+  --color-brand-bright: #f7e200;
   --font-sans: var(--font-body);
   --font-display: var(--font-heading);
   --ease-glide: cubic-bezier(0.36, 0.33, 0, 1);
@@ -48,39 +48,35 @@
 :root.dark :is(.bg-surface, .bg-surface\/90, .box, .bg-amber-50), .always-light {
   --foreground: #1b1512;
   --surface: #ffffff;
-  --line: #c6bbaa;
+  --line: #c9ccd1;
   --muted: #575c68;
-  --accent: #b93d0a;
+  --accent: #1b1512;
   --color-red-600: #dc2626;
   --color-red-700: #b91c1c;
   color: var(--foreground);
   color-scheme: light;
 }
-.always-light { --background: #ece3d3; background: var(--background); }
+.always-light { --background: #e6e8ec; background: var(--background); }
 :root.dark .bg-surface:has(> input:checked) { color: #fff; }
-:root.dark .box:has(input:checked) { background: #fbe9df; }
+:root.dark .box:has(input:checked) { background: #fdf9d6; }
 
-.band { --accent: #e8702e; background: #1b1512; color: #fff; }
+.band { --accent: #f7e200; background: #1b1512; color: #fff; }
 .band :is(.label, a) { color: inherit; }
-.band :is(.text-brand, .\!text-brand) { color: #e8702e !important; }
-:root.dark .band { --accent: #1b1512; background: #e8702e; color: #1b1512; }
+.band :is(.text-brand, .\!text-brand) { color: #f7e200 !important; }
+:root.dark .band { --accent: #1b1512; background: #f7e200; color: #1b1512; }
 :root.dark .band :is(.label, a, .text-brand, .\!text-brand) { color: #1b1512 !important; }
 
-/* At night the welcome card is persimmon and its counts are white. */
-:root.dark #hero-card { --accent: #1b1512; --muted: #2e1c10; --line: rgb(27 21 18 / 0.35); background: #e8702e; }
-:root.dark #hero-card .text-foreground\/60 { color: #2e1c10; }
-:root.dark #hero-card .stat { --accent: #b93d0a; --muted: #575c68; background: #fff; border-color: #fff; }
+/* At night the welcome card is yellow and its counts are white. */
+:root.dark #hero-card { --accent: #1b1512; --muted: #2b2700; --line: rgb(27 21 18 / 0.35); background: #f7e200; }
+:root.dark #hero-card .text-foreground\/60 { color: #2b2700; }
+:root.dark #hero-card .stat { --accent: #1b1512; --muted: #575c68; background: #fff; border-color: #fff; }
 :root.dark #hero-card .stat[aria-current="true"] { border: 2px solid #1b1512; }
 
-:root.dark .btn-primary { color: #1b1512; }
-:root.dark .btn-primary:hover { background: #f58a4b; }
-:root.dark :is(.bg-surface, .bg-surface\/90) .btn-primary { color: #fff; }
-:root.dark :is(.bg-surface, .bg-surface\/90) .btn-primary:hover { background: #98320a; }
 :root.dark .btn-secondary { background: transparent; color: var(--foreground); border-color: color-mix(in srgb, var(--foreground) 45%, transparent); }
 :root.dark .btn-secondary:hover { border-color: var(--foreground); }
 @media (min-width: 768px) {
   :root.dark .rail-tile { background: #221b17; color: #cdbfb2; }
-  :root.dark .rail-tile[aria-current="page"] { background: #e8702e; color: #1b1512; }
+  :root.dark .rail-tile[aria-current="page"] { background: #f7e200; color: #1b1512; }
 }
 
 body {
@@ -99,13 +95,13 @@ body {
   @apply block text-[11px] font-medium uppercase leading-4 tracking-[0.945px] text-muted;
 }
 @utility box {
-  @apply rounded-lg border border-line bg-surface px-3.5 py-[9px] transition duration-150 focus-within:border-brand focus-within:shadow-[0_0_0_3px_rgba(212,84,26,0.18)];
+  @apply rounded-lg border border-line bg-surface px-3.5 py-[9px] transition duration-150 focus-within:border-brand focus-within:shadow-[0_0_0_3px_rgba(247,226,0,0.4)];
 }
 @utility btn {
   @apply inline-flex items-center justify-center rounded-lg px-5 py-3 text-sm font-medium uppercase tracking-[0.84px] transition duration-150 disabled:opacity-50;
 }
 @utility btn-primary {
-  @apply btn bg-brand text-white hover:bg-[#98320a];
+  @apply btn bg-brand-bright text-ink hover:bg-[#ffee4d];
 }
 @utility btn-secondary {
   @apply btn border border-line bg-surface text-foreground hover:border-foreground;
@@ -157,4 +153,11 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Hovering turns the icon yellow; the tile keeps its colour. The thin dark edge keeps
+   yellow visible on a white tile. The selected tab is left as it is. */
+@media (min-width: 768px) {
+  .rail-tile:not([aria-current="page"]):hover svg { color: #f7e200; filter: drop-shadow(0 0 1px #1b1512) drop-shadow(0 0 1px #1b1512); }
+  :root.dark .rail-tile:not([aria-current="page"]):hover svg { filter: none; }
 }

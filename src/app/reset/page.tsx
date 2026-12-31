@@ -3,7 +3,7 @@ import Link from "next/link";
 import { AuthShell } from "@/components/auth-shell";
 import { ResetForm } from "./form";
 
-export const metadata: Metadata = { title: "TermSlip", referrer: "no-referrer" };
+export const metadata: Metadata = { title: "KoyaSlip", referrer: "no-referrer" };
 
 export default async function ResetPage({ searchParams }: PageProps<"/reset">) {
   const { code } = await searchParams;

@@ -6,7 +6,7 @@ const sans = Inter_Tight({ variable: "--font-body", subsets: ["latin"] });
 const display = Outfit({ variable: "--font-heading", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "TermSlip",
+  title: "KoyaSlip",
   description: "AI proposals with approval built in",
 };
 

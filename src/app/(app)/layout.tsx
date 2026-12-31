@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { NavRail } from "@/components/nav-rail";
+import { NotificationBell } from "@/components/notification-bell";
 import { requireUser } from "@/lib/auth";
 import { signOut } from "../login/actions";
 
@@ -16,9 +17,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <path d="M8 3h24v30l-6-4-6 4-6-4-6 4z" />
             <path d="M14 12h12M14 19h8" />
           </svg>
-          TermSlip
+          KoyaSlip
         </Link>
         <div className="flex items-center gap-3">
+        <NotificationBell userId={user.id} />
         <ThemeToggle />
         {user.role === "salesperson" ? (
           <Link href="/proposals/new" className="btn-primary py-2.5">
