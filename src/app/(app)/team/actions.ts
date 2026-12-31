@@ -50,9 +50,9 @@ export async function addPerson(_state: TeamState, form: FormData): Promise<Team
     if (link.error) throw new Error(link.error.message);
     await sendMail({
       to: email,
-      subject: "Your TermSlip account",
+      subject: "Your KoyaSlip account",
       action: { label: "Choose your password", url: `${process.env.APP_URL}/reset?code=${link.data.properties.hashed_token}` },
-      text: `Hi ${full_name},\n\n${director.fullName} added you to TermSlip as ${role === "director" ? "a Sales Director" : "a salesperson"}.\n\nChoose your password here:\n${process.env.APP_URL}/reset?code=${link.data.properties.hashed_token}\n\nThe link works once and is valid for 1 hour. If it has expired, use "Forgot / Reset Password" on the sign-in page.\n\nBest regards,\nTermSlip, for Koya Talent`,
+      text: `Hi ${full_name},\n\n${director.fullName} added you to KoyaSlip as ${role === "director" ? "a Sales Director" : "a salesperson"}.\n\nChoose your password here:\n${process.env.APP_URL}/reset?code=${link.data.properties.hashed_token}\n\nThe link works once and is valid for 1 hour. If it has expired, use "Forgot / Reset Password" on the sign-in page.\n\nBest regards,\nKoyaSlip, for Koya Talent`,
     });
   } catch (error) {
     console.error("invite email failed", (error as Error).message);

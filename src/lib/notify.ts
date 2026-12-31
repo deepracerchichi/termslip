@@ -36,7 +36,7 @@ export async function notify(proposalId: string, actorId: string, about: "submit
         message,
         note ? `The comment left with it:\n"${note}"` : "",
         `${action}: ${process.env.APP_URL}/proposals/${proposalId}`,
-        "Best regards,\nTermSlip, for Koya Talent",
+        "Best regards,\nKoyaSlip, for Koya Talent",
       ].filter(Boolean).join("\n\n");
       await sendMail({
         to: person.email,

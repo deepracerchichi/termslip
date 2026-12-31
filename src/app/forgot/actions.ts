@@ -23,7 +23,7 @@ async function sendResetLink(email: string) {
   if (link.error) throw new Error(link.error.message);
   await sendMail({
     to: email,
-    subject: "Reset your TermSlip password",
+    subject: "Reset your KoyaSlip password",
     action: { label: "Choose a new password", url: `${process.env.APP_URL}/reset?code=${link.data.properties.hashed_token}` },
     text: `Use this link to choose a new password. It works once and is valid for 1 hour.\n\n${process.env.APP_URL}/reset?code=${link.data.properties.hashed_token}\n\nIf you did not ask for this, ignore this email.`,
   });

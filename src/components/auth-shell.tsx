@@ -26,7 +26,7 @@ export function AuthShell({ title, children }: { title: string; children: React.
               <path d="M8 3h24v30l-6-4-6 4-6-4-6 4z" />
               <path d="M14 12h12M14 19h8" />
             </svg>
-            TermSlip
+            KoyaSlip
           </p>
           <h1 className="mb-7 mt-[38px] text-center font-display text-[32px] font-medium leading-[39px] tracking-[-0.03em]">
             <Words text={title} />

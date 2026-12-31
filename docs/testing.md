@@ -1,4 +1,4 @@
-# How to test TermSlip against the seven PRD tests
+# How to test KoyaSlip against the seven PRD tests
 
 Run `npm run dev` and open the address it prints. Use two windows: a normal one for the
 salesperson and a private one for the director. Use fictional companies only.

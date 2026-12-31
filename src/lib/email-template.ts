@@ -35,6 +35,6 @@ export function emailHtml(subject: string, text: string, { action, facts = [] }:
 <h1 style="margin:0 0 20px;font-size:22px;line-height:1.3;color:#1b1512">${escape(subject)}</h1>
 ${body}
 </td></tr>
-<tr><td style="background:#ffffff;border-top:1px solid #eadfce;border-radius:0 0 14px 14px;padding:18px 32px;font-size:12px;line-height:1.6;color:#6d5a4c">${action ? `If the button does not work, open this address:<br><a href="${escape(action.url)}" style="color:#b93d0a;word-break:break-all">${escape(action.url)}</a>` : "Sent by TermSlip for Koya Talent."}</td></tr>
+<tr><td style="background:#ffffff;border-top:1px solid #eadfce;border-radius:0 0 14px 14px;padding:18px 32px;font-size:12px;line-height:1.6;color:#6d5a4c">${action ? `If the button does not work, open this address:<br><a href="${escape(action.url)}" style="color:#b93d0a;word-break:break-all">${escape(action.url)}</a>` : "Sent by KoyaSlip for Koya Talent."}</td></tr>
 </table></td></tr></table></body></html>`;
 }

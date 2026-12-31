@@ -16,7 +16,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <path d="M8 3h24v30l-6-4-6 4-6-4-6 4z" />
             <path d="M14 12h12M14 19h8" />
           </svg>
-          TermSlip
+          KoyaSlip
         </Link>
         <div className="flex items-center gap-3">
         <ThemeToggle />

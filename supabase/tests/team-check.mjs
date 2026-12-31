@@ -33,7 +33,7 @@ try {
   const turnedAway = await get("/", theirs);
   check(turnedAway.status !== 200, "their open session stops working");
   check(turnedAway.headers.get("location")?.includes("/login?removed=1"), "and they are told why");
-  check((await (await get("/login?removed=1")).text()).includes("access to TermSlip has been removed"), "the sign-in page says access was removed");
+  check((await (await get("/login?removed=1")).text()).includes("access to KoyaSlip has been removed"), "the sign-in page says access was removed");
   const retry = await signIn();
   check(!jar(retry).includes("auth-token"), "they cannot sign in again");
   check((await retry.text()).includes("can no longer sign in"), "the refusal is in plain words");
