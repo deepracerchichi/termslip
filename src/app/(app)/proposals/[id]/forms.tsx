@@ -1,7 +1,8 @@
 "use client";
 
 import { ConfirmButton } from "@/components/confirm-button";
-import { useActionState } from "react";
+import { addStarter, starters } from "@/lib/starters";
+import { useActionState, useRef } from "react";
 import { regenerateSection } from "../actions";
 import { closeFlag, decide, deleteDraft, setArchived, saveSection, submitForApproval, type ActionState } from "./actions";
 
@@ -13,17 +14,39 @@ const none: ActionState = { error: "" };
 const Problem = ({ text }: { text: string }) =>
   text ? <p role="alert" className="text-sm text-red-600">{text}</p> : null;
 
-export function SectionEditor(props: { proposalId: string; id: string; body: string; version: number }) {
+export function SectionEditor(props: { proposalId: string; id: string; section: string; body: string; version: number }) {
   const [state, action, pending] = useActionState(saveSection, none);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const insert = (starter: string) => {
+    const field = box.current!;
+    field.value = addStarter(field.value, starter);
+    field.focus();
+    // Select the first blank in the new sentence, so typing replaces it.
+    const from = field.value.indexOf("[TO COMPLETE", field.value.lastIndexOf(starter));
+    if (from >= 0) field.setSelectionRange(from, field.value.indexOf("]", from) + 1);
+  };
   return (
-    <details>
+    // Opened for you while something is still waiting to be written.
+    <details open={props.body.includes("[TO COMPLETE")}>
       <summary className="label w-fit cursor-pointer !text-brand hover:underline">Edit this section</summary>
       {/* The key reloads the text after a successful save. */}
       <form key={props.version} action={action} data-form={`section-${props.id}`} className="mt-2 space-y-2">
         <input type="hidden" name="proposalId" value={props.proposalId} />
         <input type="hidden" name="sectionId" value={props.id} />
         <input type="hidden" name="version" value={props.version} />
-        <textarea className={area} name="body" rows={8} required defaultValue={props.body} />
+        <textarea ref={box} className={area} name="body" rows={8} required maxLength={20000} defaultValue={props.body} />
+        {starters[props.section] && (
+          <div className="space-y-2">
+            <p className="label">Add a starter sentence</p>
+            <div className="flex flex-col items-start gap-1.5">
+              {starters[props.section].map((starter) => (
+                <button key={starter} type="button" onClick={() => insert(starter)} className="rounded-lg border border-foreground/15 px-3 py-1.5 text-left text-sm text-foreground/75 transition hover:border-brand hover:text-foreground">
+                  + {starter.replace(/^- /, "").replace(/\[TO COMPLETE[^\]]*\]/g, "…")}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <Problem text={state.error} />
         <button disabled={pending} className={secondary}>{pending ? "Saving…" : "Save section"}</button>
       </form>

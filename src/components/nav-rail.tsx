@@ -7,18 +7,22 @@ import { useEffect, useState } from "react";
 const icons = {
   all: "M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21zM9 8h6M9 12h6",
   new: "M12 5v14M5 12h14",
+  draft: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
   pending_approval: "M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z",
   approved: "M5 12.5l4.5 4.5L19 7",
   sent: "M21 3L3 10.5l7 3 3 7zM10 13.5L21 3",
+  archived: "M3 5h18v4H3zM5 9v11h14V9M10 13h4",
   team: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8",
 };
 
 const items = [
   { key: "all", label: "Proposals", href: "/" },
   { key: "new", label: "New proposal", href: "/proposals/new", salesOnly: true },
+  { key: "draft", label: "Drafts", href: "/?show=draft" },
   { key: "pending_approval", label: "Waiting", href: "/?show=pending_approval" },
   { key: "approved", label: "Approved", href: "/?show=approved" },
   { key: "sent", label: "Sent", href: "/?show=sent" },
+  { key: "archived", label: "Archive", href: "/?show=archived" },
   { key: "team", label: "Team", href: "/team", directorOnly: true },
 ] as const;
 
@@ -43,7 +47,7 @@ export function NavRail({ canCreate, director, account }: { canCreate: boolean; 
             key={item.key}
             href={item.href}
             aria-current={current === item.key ? "page" : undefined}
-            className="rail-tile group relative flex flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-white/60 aria-[current=page]:text-white md:aspect-square md:justify-center md:bg-surface md:p-0 md:text-foreground/75 md:shadow-md md:hover:text-foreground md:hover:shadow-lg md:aria-[current=page]:bg-brand md:aria-[current=page]:text-white"
+            className={`${item.key === "archived" ? "max-md:hidden " : ""}rail-tile group relative flex flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-white/60 aria-[current=page]:text-white md:aspect-square md:justify-center md:bg-surface md:p-0 md:text-foreground/75 md:shadow-md md:hover:text-foreground md:hover:shadow-lg md:aria-[current=page]:bg-brand md:aria-[current=page]:text-white`}
           >
             <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5 md:h-6 md:w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d={icons[item.key]} />
