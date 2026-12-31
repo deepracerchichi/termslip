@@ -177,7 +177,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
             ) : (
               <div>
                 <div className="space-y-8 rounded-t-xl border border-b-0 border-foreground/10 bg-surface p-6 md:p-10">
-                  {p.sections.map((s: { id: string; title: string; body: string; material_ids: string[]; lock_version: number }) => (
+                  {p.sections.map((s: { id: string; key: string; title: string; body: string; material_ids: string[]; lock_version: number }) => (
                     <section key={s.id} className="space-y-2">
                       <h2 className={heading}>{s.title}</h2>
                       <p className="whitespace-pre-wrap leading-relaxed">{s.body}</p>
@@ -186,7 +186,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
                       )}
                       {canEdit && (
                         <div className="flex flex-wrap items-start gap-x-6 gap-y-2 has-[details[open]]:flex-col has-[details[open]]:items-stretch">
-                          <SectionEditor proposalId={p.id} id={s.id} body={s.body} version={s.lock_version} />
+                          <SectionEditor proposalId={p.id} id={s.id} section={s.key} body={s.body} version={s.lock_version} />
                           <RegenerateForm proposalId={p.id} id={s.id} version={s.lock_version} />
                         </div>
                       )}
