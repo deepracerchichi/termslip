@@ -110,6 +110,25 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
   };
   const filtered = Object.values(filters).some(Boolean);
 
+  // An empty list says why: there is nothing here at all, or the filters hid it.
+  const clear = { label: "Clear filters", href: show ? `/?show=${show}` : "/" };
+  const blank: Record<string, [string, string]> = {
+    all: ["No proposals yet", director ? "They appear here as your team creates them." : "Turn your call notes into your first one."],
+    draft: ["No drafts", director ? "Proposals your team is still writing appear here." : "Proposals you are writing, or that come back for changes, appear here."],
+    pending_approval: director ? ["You're all caught up", "Nothing is waiting for your approval."] : ["Nothing waiting for approval", "Proposals you submit stay here until the director decides."],
+    approved: ["Nothing ready to send", "Approved proposals stay here until they are sent."],
+    sent: ["Nothing sent yet", "Proposals appear here once they have gone to the client."],
+    archived: ["Nothing archived", "Archived proposals are kept here and can be restored."],
+  };
+  // The archive has no running count, so there it depends on whether anything is filtering.
+  const nothingHere = show === "archived" ? !filtered : count(...(group?.statuses ?? statuses)) === 0;
+  const [emptyTitle, emptyHint] = nothingHere ? blank[show] ?? blank.all : ["No matching proposals", "Try a different search, or clear the filters."];
+  const empty = {
+    title: emptyTitle,
+    hint: emptyHint,
+    action: !nothingHere ? clear : !director && (show === "all" || show === "draft") ? { label: "New proposal", href: "/proposals/new" } : undefined,
+  };
+
   // One sentence that says what needs doing next.
   const some = (n: number, rest: [string, string]) => `${n} ${n === 1 ? `proposal ${rest[0]}` : `proposals ${rest[1]}`}.`;
   const waiting = count("pending_approval");
@@ -154,7 +173,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
         <ListFilters key={`${show}|${sort}|${filtered}`} values={filters} show={show} sort={sort} active={filtered} />
         <ProposalList
           sort={headings}
-          empty={filtered || group ? "Nothing matches these filters." : director ? "No proposals yet." : "No proposals yet. Use New proposal to start one."}
+          empty={empty}
           rows={found.data.map((p) => ({
             id: p.id,
             ref: reference(p.id),
