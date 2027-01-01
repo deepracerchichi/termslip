@@ -185,7 +185,7 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
                         <p className="text-xs text-foreground/45">From supporting material: {s.material_ids.map((m: string) => materialName.get(m)).join(", ")}</p>
                       )}
                       {canEdit && (
-                        <div className="flex flex-wrap items-start gap-x-6 gap-y-2 has-[details[open]]:flex-col has-[details[open]]:items-stretch">
+                        <div className="flex flex-wrap items-start gap-x-3 gap-y-2 has-[details[open]]:flex-col has-[details[open]]:items-stretch">
                           <SectionEditor proposalId={p.id} id={s.id} section={s.key} body={s.body} version={s.lock_version} />
                           <RegenerateForm proposalId={p.id} id={s.id} version={s.lock_version} />
                         </div>

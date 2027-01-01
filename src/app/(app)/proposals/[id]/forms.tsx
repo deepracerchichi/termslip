@@ -14,6 +14,9 @@ const none: ActionState = { error: "" };
 const Problem = ({ text }: { text: string }) =>
   text ? <p role="alert" className="text-sm text-red-600">{text}</p> : null;
 
+// The two things a section offers, drawn as buttons so they are not missed. Filled while open.
+const opener = "btn-secondary w-fit cursor-pointer list-none gap-2 !border-foreground/45 !px-4 !py-2.5 !text-[13px] hover:!border-foreground [[open]>&]:!border-foreground [[open]>&]:!bg-foreground [[open]>&]:!text-background [&::-webkit-details-marker]:hidden";
+
 export function SectionEditor(props: { proposalId: string; id: string; section: string; body: string; version: number }) {
   const [state, action, pending] = useActionState(saveSection, none);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -28,7 +31,10 @@ export function SectionEditor(props: { proposalId: string; id: string; section: 
   return (
     // Opened for you while something is still waiting to be written.
     <details open={props.body.includes("[TO COMPLETE")}>
-      <summary className="label w-fit cursor-pointer !text-brand hover:underline">Edit this section</summary>
+      <summary className={opener}>
+        <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM14 6l4 4" /></svg>
+        Edit this section
+      </summary>
       {/* The key reloads the text after a successful save. */}
       <form key={props.version} action={action} data-form={`section-${props.id}`} className="mt-2 space-y-2">
         <input type="hidden" name="proposalId" value={props.proposalId} />
@@ -66,7 +72,10 @@ export function RegenerateForm(props: { proposalId: string; id: string; version:
   );
   return (
     <details>
-      <summary className="label w-fit cursor-pointer !text-brand hover:underline">Rewrite with Claude</summary>
+      <summary className={opener}>
+        <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9zM19 16v5M16.5 18.5h5" /></svg>
+        Rewrite with Claude
+      </summary>
       <form action={action} data-form={`regenerate-${props.id}`} className="mt-2 flex flex-wrap gap-2">
         {hidden}
         <input className={`${area} min-w-60 flex-1`} name="instruction" maxLength={500} placeholder="What should change? (optional)" />
