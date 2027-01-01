@@ -15,14 +15,24 @@ const columns = "lg:grid lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_minmax(0,
 
 export type Heading = { href: string; arrow: string };
 
-export function ProposalList({ rows, empty, sort }: { rows: Row[]; empty: string; sort: Record<"company" | "price" | "updated", Heading> }) {
+export type Empty = { title: string; hint: string; action?: { label: string; href: string } };
+
+export function ProposalList({ rows, empty, sort }: { rows: Row[]; empty: Empty; sort: Record<"company" | "price" | "updated", Heading> }) {
   const heading = (key: keyof typeof sort, text: string, align = "") => (
     <Link href={sort[key].href} scroll={false} className={`uppercase transition hover:text-brand ${align}`}>
       {text} <span aria-hidden className="text-brand">{sort[key].arrow}</span>
     </Link>
   );
 
-  if (!rows.length) return <p className="rounded-xl border border-dashed border-foreground/20 p-10 text-center text-foreground/55">{empty}</p>;
+  if (!rows.length) {
+    return (
+      <div className="rounded-xl border border-dashed border-foreground/20 px-6 py-12 text-center">
+        <h2 className="font-display text-xl font-medium">{empty.title}</h2>
+        <p className="mx-auto mt-1 max-w-sm text-sm text-foreground/60">{empty.hint}</p>
+        {empty.action && <Link href={empty.action.href} className="btn-secondary mt-5 inline-flex !px-4 !py-2 !text-xs">{empty.action.label}</Link>}
+      </div>
+    );
+  }
 
   return (
     <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-[0_14px_36px_rgba(27,21,18,0.10)]">
