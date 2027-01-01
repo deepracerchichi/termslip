@@ -2,7 +2,6 @@
 
 import { ConfirmButton } from "@/components/confirm-button";
 import { useActionState } from "react";
-import { explainSend } from "@/lib/errors";
 import type { ActionState } from "./actions";
 import { revokeLink, send, settleDelivery } from "./delivery-actions";
 
@@ -40,16 +39,14 @@ export function DeliveryPanel(props: {
       {props.deliveries.length > 0 && <h2 className="label">Deliveries</h2>}
       {props.deliveries.map((d) => (
         <div key={d.id} className="space-y-1 rounded-lg border border-foreground/10 bg-surface p-3 text-sm">
-          <p>
-            {new Date(d.created_at).toLocaleString("en-GB", { timeZone: "UTC" })} UTC · {d.recipient} ·{" "}
-            <strong className={d.status === "sent" ? "" : "text-red-600"}>{d.status}</strong>
-            {d.revoked_at && " · link revoked"}
-          </p>
-          {d.error && (
-            <p className="text-red-600">
-              {d.status === "unknown" ? "We could not confirm that it arrived." : explainSend(d.error)}
-            </p>
-          )}
+          {/* Status and time only: why it failed is explained once, above the document and in History. */}
+          <div className="flex items-center justify-between gap-2">
+            <span className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${d.status === "sent" ? "bg-emerald-600/10 text-emerald-700" : d.status === "failed" ? "bg-red-600/10 text-red-600" : "bg-amber-400/20"}`}>{d.status}</span>
+            <span className="text-xs tabular-nums text-foreground/50">{new Date(d.created_at).toLocaleString("en-GB", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" })} UTC</span>
+          </div>
+          <p className="truncate text-foreground/70" title={d.recipient}>{d.recipient}</p>
+          {d.revoked_at && <p className="text-xs text-foreground/50">Client link revoked</p>}
+          {d.status === "unknown" && <p className="text-foreground/70">We could not confirm that it arrived.</p>}
           {(d.status === "unknown" || d.status === "sending") && (
             <form action={settleAction} data-form={`settle-${d.id}`} className="flex flex-wrap items-center gap-2">
               {id}

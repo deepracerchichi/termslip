@@ -159,10 +159,14 @@ export default async function ProposalPage({ params }: PageProps<"/proposals/[id
 
           <div className="min-w-0 space-y-4">
             {failure && (
-              <p role="alert" className="rounded-xl border border-red-700 bg-surface p-4 text-sm text-red-700">
-                Last attempt failed on {when(failure.created_at)}.{" "}
-                {explainFailure(failure.action, String(failure.detail?.error ?? ""))}
-              </p>
+              <div role="alert" className="flex gap-3 rounded-xl border border-foreground/10 border-l-4 border-l-red-600 bg-surface p-4">
+                <svg aria-hidden viewBox="0 0 24 24" className="mt-0.5 h-5 w-5 shrink-0 text-red-600" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4l9 16H3zM12 10v4M12 17h.01" /></svg>
+                <div className="min-w-0">
+                  <p className="font-medium">Last attempt failed</p>
+                  <p className="mt-0.5 text-sm text-foreground/70">{explainFailure(failure.action, String(failure.detail?.error ?? ""))}</p>
+                  <p className="mt-1.5 text-xs text-foreground/45">{when(failure.created_at)}</p>
+                </div>
+              </div>
             )}
             {latest?.decision === "returned" && editable && (
               <p className="rounded-xl border border-amber-400 bg-amber-50 p-4 text-sm"><span className="label">Director comment</span>{latest.comment}</p>

@@ -15,7 +15,7 @@ const Problem = ({ text }: { text: string }) =>
   text ? <p role="alert" className="text-sm text-red-600">{text}</p> : null;
 
 // The two things a section offers, drawn as buttons so they are not missed. Filled while open.
-const opener = "btn-secondary w-fit cursor-pointer list-none gap-2 !border-foreground/45 !px-4 !py-2.5 !text-[13px] hover:!border-foreground [[open]>&]:!border-foreground [[open]>&]:!bg-foreground [[open]>&]:!text-background [&::-webkit-details-marker]:hidden";
+const opener = "btn-secondary w-fit cursor-pointer list-none gap-2 !border-foreground/45 !px-4 !py-2.5 !text-[13px] hover:!border-foreground [[open]>&]:!border-brand-bright [[open]>&]:!bg-brand-bright [[open]>&]:!text-ink [&::-webkit-details-marker]:hidden";
 
 export function SectionEditor(props: { proposalId: string; id: string; section: string; body: string; version: number }) {
   const [state, action, pending] = useActionState(saveSection, none);
